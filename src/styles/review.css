@@ -1,0 +1,60 @@
+/* Рабочее место проверяющего. Только токены из tokens.css. */
+
+/* ---------- Следующая работа ---------- */
+.btn--large {
+  min-height: 3.5rem;
+  padding: 0 var(--s-6);
+  font-size: var(--text-lg);
+}
+
+.desk-next {
+  display: grid;
+  gap: var(--s-4);
+  justify-items: start;
+  padding: var(--s-6) var(--s-5);
+}
+
+.desk-next p {
+  color: var(--ink-soft);
+}
+
+/* ---------- Стол: слева работа, справа отзыв ---------- */
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: var(--s-5);
+  align-items: start;
+}
+
+.desk__work,
+.desk__feedback {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+/* Работа остаётся перед глазами, пока прокручивается длинная форма */
+.desk__work {
+  position: sticky;
+  top: var(--s-4);
+}
+
+.desk h2 {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 52rem) {
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .desk__work {
+    position: static;
+  }
+
+  .btn--large {
+    width: 100%;
+    padding: 0 var(--s-4);
+  }
+}
