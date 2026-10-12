@@ -1,4 +1,14 @@
-import type { Campaign, Member, Results, Review, Work, WorkResult } from '../api/types'
+import type {
+  Assignment,
+  Campaign,
+  Member,
+  MyCampaign,
+  QueueState,
+  Results,
+  Review,
+  Work,
+  WorkResult,
+} from '../api/types'
 
 export function makeCampaign(patch: Partial<Campaign> = {}): Campaign {
   return {
@@ -73,6 +83,52 @@ export function makeWorkResult(patch: Partial<WorkResult> = {}): WorkResult {
     overall: { count: 0, mean: null, stddev: null, minimum: null, maximum: null },
     criteria: [],
     reviews: [],
+    ...patch,
+  }
+}
+
+export function makeMyCampaign(patch: Partial<MyCampaign> = {}): MyCampaign {
+  return {
+    campaign: makeCampaign({ status: 'active', started_at: '2026-10-12T11:00:00' }),
+    member_id: 'm1',
+    role: 'expert',
+    done_count: 0,
+    ...patch,
+  }
+}
+
+/** Выдача работы проверяющему; срок по умолчанию — через полчаса от «сейчас». */
+export function makeAssignment(patch: Partial<Assignment> = {}): Assignment {
+  return {
+    id: 'a1',
+    status: 'in_progress',
+    locked_at: new Date(Date.now() - 60_000).toISOString(),
+    lock_expires_at: new Date(Date.now() + 29 * 60_000).toISOString(),
+    work: {
+      id: 'w1',
+      title: 'Отчёт по практике',
+      kind: 'url',
+      url: 'https://docs.example.org/report',
+      file_name: null,
+    },
+    ...patch,
+  }
+}
+
+export function makeQueueState(patch: Partial<QueueState> = {}): QueueState {
+  return {
+    campaign: makeCampaign({
+      status: 'active',
+      started_at: '2026-10-12T11:00:00',
+      criteria: [
+        { id: 'k1', title: 'Структура', description: 'Логика изложения и оформление', position: 0 },
+        { id: 'k2', title: 'Выводы', description: null, position: 1 },
+      ],
+    }),
+    member: { id: 'm1', display_name: 'Иван Петрович', role: 'expert' },
+    current: null,
+    done_count: 0,
+    available_count: 0,
     ...patch,
   }
 }

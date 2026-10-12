@@ -1,0 +1,224 @@
+/* Рабочее место проверяющего. Только токены из tokens.css. */
+
+/* ---------- Следующая работа ---------- */
+.btn--large {
+  min-height: 3.5rem;
+  padding: 0 var(--s-6);
+  font-size: var(--text-lg);
+}
+
+.desk-next {
+  display: grid;
+  gap: var(--s-4);
+  justify-items: start;
+  padding: var(--s-6) var(--s-5);
+}
+
+.desk-next p {
+  color: var(--ink-soft);
+}
+
+/* ---------- Стол: слева работа, справа отзыв ---------- */
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: var(--s-5);
+  align-items: start;
+}
+
+.desk__work,
+.desk__feedback {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+/* Работа остаётся перед глазами, пока прокручивается длинная форма */
+.desk__work {
+  position: sticky;
+  top: var(--s-4);
+  /* Панель выше экрана прокручивается сама — её низ остаётся достижимым */
+  max-height: calc(100dvh - 2 * var(--s-4));
+  overflow: auto;
+}
+
+.desk h2 {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Работа ---------- */
+.work__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  flex-wrap: wrap;
+}
+
+.work__head h2 {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+/* Двойная рамка штампа выступает на 2px — выравниваем по первой строке названия */
+.work__head [role='timer'] {
+  padding-top: 0.1875rem;
+}
+
+.work__material {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+
+.work__address {
+  display: grid;
+  gap: var(--s-1);
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.work__url {
+  overflow-wrap: anywhere;
+}
+
+.work__foot {
+  display: grid;
+  gap: var(--s-3);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--rule);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+/* ---------- Отзыв ---------- */
+.feedback {
+  display: grid;
+  gap: var(--s-5);
+}
+
+.score {
+  gap: var(--s-2);
+}
+
+.score .score__title {
+  margin-bottom: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.score .field__hint {
+  font-size: var(--text-sm);
+}
+
+/* Шкала в ряд; на узком экране переносится, цель нажатия — не меньше 44px */
+.score__scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.score__option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-width: 3.5rem;
+  min-height: 2.75rem;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out);
+}
+
+.score__option input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--stamp);
+  cursor: inherit;
+}
+
+.score__option:hover {
+  border-color: var(--stamp);
+}
+
+.score__option:has(input:checked) {
+  border-color: var(--stamp);
+  background: var(--stamp-wash);
+  color: var(--stamp-deep);
+  font-weight: 700;
+}
+
+/* Кольцо фокуса — на всей плашке, а не только на точке радиокнопки */
+.score__option:has(input:focus-visible) {
+  box-shadow: var(--focus);
+}
+
+.score__option input:focus-visible {
+  box-shadow: none;
+}
+
+.score__option:has(input:disabled) {
+  border-color: var(--rule);
+  background: var(--sheet-sunk);
+  color: var(--ink-faint);
+  cursor: not-allowed;
+}
+
+/* ---------- Голосовой комментарий ---------- */
+.voice {
+  gap: var(--s-3);
+}
+
+.voice__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+
+.voice__attached {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+
+.voice__attached .audio {
+  max-width: 100%;
+}
+
+.voice__meta {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 52rem) {
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .desk__work {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .btn--large {
+    width: 100%;
+    padding: 0 var(--s-4);
+  }
+}
+
+/* Под палец: малые кнопки на столе не ниже 44px */
+@media (pointer: coarse) {
+  .desk .btn--small {
+    min-height: 2.75rem;
+  }
+}

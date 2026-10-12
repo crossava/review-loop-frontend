@@ -12,6 +12,7 @@ import { CampaignResultsTab } from './pages/organizer/CampaignResultsTab'
 import { CampaignSettingsTab } from './pages/organizer/CampaignSettingsTab'
 import { CampaignWorksTab } from './pages/organizer/CampaignWorksTab'
 import { OrganizerHome } from './pages/organizer/OrganizerHome'
+import { ReviewDesk } from './pages/review/ReviewDesk'
 import { ReviewHome } from './pages/review/ReviewHome'
 
 export const routes: RouteObject[] = [
@@ -41,7 +42,7 @@ export const routes: RouteObject[] = [
         element: <RequireRole area="reviewer" />,
         children: [
           { path: '/review', element: <ReviewHome /> },
-          { path: '/review/:campaignId', element: <ReviewHome /> },
+          { path: '/review/:campaignId', element: <ReviewDesk /> },
         ],
       },
     ],
