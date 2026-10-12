@@ -44,6 +44,51 @@
   overflow-wrap: anywhere;
 }
 
+/* ---------- Работа ---------- */
+.work__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  flex-wrap: wrap;
+}
+
+.work__head h2 {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+/* Двойная рамка штампа выступает на 2px — выравниваем по первой строке названия */
+.work__head [role='timer'] {
+  padding-top: 0.1875rem;
+}
+
+.work__material {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+
+.work__address {
+  display: grid;
+  gap: var(--s-1);
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.work__url {
+  overflow-wrap: anywhere;
+}
+
+.work__foot {
+  display: grid;
+  gap: var(--s-3);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--rule);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
 @media (max-width: 52rem) {
   .desk {
     grid-template-columns: minmax(0, 1fr);

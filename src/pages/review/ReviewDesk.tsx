@@ -9,6 +9,7 @@ import { CampaignStatus } from '../../components/CampaignStatus'
 import { ErrorNote } from '../../components/ErrorNote'
 import { Loading } from '../../components/Loading'
 import { plural } from '../../lib/format'
+import { WorkPanel } from './WorkPanel'
 
 /** Куда перевести фокус после того, как экран перестроится. */
 type FocusTarget = 'work' | 'next' | 'claim' | null
@@ -25,6 +26,7 @@ export function ReviewDesk() {
     refetchOnWindowFocus: false,
   })
   const [sent, setSent] = useState(false)
+  const [expiredLock, setExpiredLock] = useState<string | null>(null)
 
   const workTitleRef = useRef<HTMLHeadingElement>(null)
   const claimRef = useRef<HTMLButtonElement>(null)
@@ -106,6 +108,26 @@ export function ReviewDesk() {
   const { campaign, current, done_count: done, available_count: available } = queue.data
   const minutes = campaign.lock_timeout_minutes
   const claimError = isStatus(claim.error, 404) ? null : claim.error
+  // Срок привязан к конкретной выдаче: взяли работу заново — отметка «истекло» снимается сама.
+  const lockKey = current ? `${current.id}|${current.lock_expires_at}` : null
+  const expired = lockKey !== null && expiredLock === lockKey
+
+  /** Работа ушла со стола (возвращена или проверена): следующий шаг — взять новую. */
+  function leaveWork(returned: boolean) {
+    wanted.current = 'next'
+    queryClient.setQueryData<QueueState>(
+      queueKey,
+      (old) =>
+        old && {
+          ...old,
+          current: null,
+          // Возвращённая работа снова ждёт в очереди; точные числа придут с сервера.
+          available_count: old.available_count + (returned ? 1 : 0),
+          done_count: old.done_count + (returned ? 0 : 1),
+        },
+    )
+    void queryClient.invalidateQueries({ queryKey: queueKey })
+  }
 
   return (
     <>
@@ -143,11 +165,32 @@ export function ReviewDesk() {
 
       {campaign.status === 'active' && current && (
         <div className="desk">
-          <section className="sheet desk__work" aria-labelledby="work-title">
-            <h2 id="work-title" ref={workTitleRef} tabIndex={-1}>
-              {current.work.title}
-            </h2>
-          </section>
+          <WorkPanel
+            key={current.id}
+            assignment={current}
+            titleRef={workTitleRef}
+            onExpire={() => setExpiredLock(lockKey)}
+            onReleased={() => leaveWork(true)}
+          />
+          {expired && (
+            <section className="sheet desk__feedback" aria-label="Отзыв">
+              <p className="note note--error">
+                Время на эту работу вышло, она вернулась в очередь. Оценки и текст сохранены в
+                черновике.
+              </p>
+              <div>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={claim.isPending}
+                  onClick={() => claim.mutate()}
+                >
+                  {claim.isPending ? 'Берём работу…' : 'Взять работу заново'}
+                </button>
+              </div>
+              <ErrorNote error={claimError} />
+            </section>
+          )}
         </div>
       )}
 
