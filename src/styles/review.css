@@ -166,6 +166,36 @@
   cursor: not-allowed;
 }
 
+/* ---------- Голосовой комментарий ---------- */
+.voice {
+  gap: var(--s-3);
+}
+
+.voice__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+
+.voice__attached {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+
+.voice__attached .audio {
+  max-width: 100%;
+}
+
+.voice__meta {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 52rem) {
   .desk {
     grid-template-columns: minmax(0, 1fr);

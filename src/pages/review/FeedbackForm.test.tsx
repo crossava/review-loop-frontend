@@ -8,6 +8,12 @@ import { ApiError } from '../../api/client'
 import * as queueApi from '../../api/queue'
 import type { Campaign, Feedback } from '../../api/types'
 import { makeAssignment, makeCampaign, makeQueueState } from '../../test/fixtures'
+import {
+  installMedia,
+  installObjectUrls,
+  removeMedia,
+  removeObjectUrls,
+} from '../../test/media'
 import { expert, renderAt } from '../../test/render'
 import { FeedbackForm } from './FeedbackForm'
 
@@ -63,6 +69,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+  removeMedia()
+  removeObjectUrls()
 })
 
 test('у каждого критерия шкала от минимума до максимума, изначально пустая', () => {
@@ -93,7 +101,7 @@ test('критерии идут по порядку position', () => {
   })
 
   const legends = [...document.querySelectorAll('legend')].map((legend) => legend.textContent)
-  expect(legends).toEqual(['Структура', 'Выводы'])
+  expect(legends).toEqual(['Структура', 'Выводы', 'Голосовой комментарий'])
 })
 
 test('шкала длиннее 11 значений — числовое поле вместо радиокнопок', () => {
@@ -292,6 +300,85 @@ test('ошибка 409: текст сервера и кнопка «Обнови
   await user.click(screen.getByRole('button', { name: 'Обновить очередь' }))
 
   expect(onRefreshQueue).toHaveBeenCalledTimes(1)
+})
+
+test('с аудиофайлом текст необязателен: отзыв уходит с записью', async () => {
+  installObjectUrls()
+  vi.mocked(queueApi.submitFeedback).mockResolvedValue({ ...feedback, kind: 'voice' })
+  const { user, onSubmitted } = renderForm()
+  const file = new File(['звук'], 'memo.mp3', { type: 'audio/mpeg' })
+  await user.click(scale('Структура').getByRole('radio', { name: '4' }))
+  await user.click(scale('Выводы').getByRole('radio', { name: '5' }))
+
+  await user.upload(screen.getByLabelText(/аудиофайл/i), file)
+  await user.click(screen.getByRole('button', { name: 'Отправить отзыв' }))
+
+  await waitFor(() => expect(onSubmitted).toHaveBeenCalledTimes(1))
+  expect(screen.queryByText('Добавьте комментарий — текстом или голосом')).not.toBeInTheDocument()
+  expect(queueApi.submitFeedback).toHaveBeenCalledWith('a1', {
+    scores: { k1: 4, k2: 5 },
+    text: '',
+    audio: file,
+    audioName: 'memo.mp3',
+  })
+})
+
+test('отправка во время записи останавливает её и прикладывает к отзыву', async () => {
+  installObjectUrls()
+  const media = installMedia()
+  vi.mocked(queueApi.submitFeedback).mockResolvedValue({ ...feedback, kind: 'voice' })
+  const { user, onSubmitted } = renderForm()
+  await user.click(scale('Структура').getByRole('radio', { name: '4' }))
+  await user.click(scale('Выводы').getByRole('radio', { name: '5' }))
+  await user.click(screen.getByRole('button', { name: 'Записать голосом' }))
+  await screen.findByRole('button', { name: 'Остановить и прикрепить' })
+  media.recorder().emit('голос')
+
+  await user.click(screen.getByRole('button', { name: 'Отправить отзыв' }))
+
+  await waitFor(() => expect(onSubmitted).toHaveBeenCalledTimes(1))
+  expect(media.recorder().state).toBe('inactive')
+  expect(media.tracks[0]!.stop).toHaveBeenCalled()
+  expect(queueApi.submitFeedback).toHaveBeenCalledTimes(1)
+  const [assignmentId, sent] = vi.mocked(queueApi.submitFeedback).mock.calls[0]!
+  expect(assignmentId).toBe('a1')
+  expect(sent.scores).toEqual({ k1: 4, k2: 5 })
+  expect(sent.text).toBe('')
+  expect(sent.audioName).toBe('voice.webm')
+  expect(await sent.audio!.text()).toBe('голос')
+})
+
+test('идёт запись, но оценок не хватает: запись продолжается, запрос не уходит', async () => {
+  const media = installMedia()
+  const { user } = renderForm()
+  await user.click(screen.getByRole('button', { name: 'Записать голосом' }))
+  await screen.findByRole('button', { name: 'Остановить и прикрепить' })
+
+  await user.click(screen.getByRole('button', { name: 'Отправить отзыв' }))
+
+  expect(await screen.findByText('Поставьте оценку по каждому критерию')).toBeInTheDocument()
+  expect(media.recorder().state).toBe('recording')
+  expect(queueApi.submitFeedback).not.toHaveBeenCalled()
+})
+
+test('ошибка сервера не теряет прикреплённую запись', async () => {
+  installObjectUrls()
+  vi.mocked(queueApi.submitFeedback).mockRejectedValue(
+    new ApiError(0, 'Не удалось связаться с сервером'),
+  )
+  const { user } = renderForm()
+  await user.click(scale('Структура').getByRole('radio', { name: '4' }))
+  await user.click(scale('Выводы').getByRole('radio', { name: '5' }))
+  await user.upload(
+    screen.getByLabelText(/аудиофайл/i),
+    new File(['звук'], 'memo.mp3', { type: 'audio/mpeg' }),
+  )
+
+  await user.click(screen.getByRole('button', { name: 'Отправить отзыв' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось связаться с сервером')
+  expect(document.querySelector('audio')).not.toBeNull()
+  expect(screen.getByRole('button', { name: 'Удалить запись' })).toBeInTheDocument()
 })
 
 test('отключённая форма: ни оценки, ни текст, ни отправка недоступны', () => {

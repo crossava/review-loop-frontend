@@ -9,6 +9,8 @@ import type { Campaign } from '../../api/types'
 import { ErrorNote } from '../../components/ErrorNote'
 import { clearDraft, loadDraft, saveDraft } from '../../lib/draft'
 import { ScoreScale } from './ScoreScale'
+import { VoiceInput } from './VoiceInput'
+import type { VoiceInputHandle, VoiceValue } from './VoiceInput'
 
 type Scores = Record<string, number>
 
@@ -59,7 +61,10 @@ export function FeedbackForm({
   const [text, setText] = useState(initial.text)
   // Сообщения проверки появляются после первой попытки отправить и гаснут по мере исправления.
   const [checked, setChecked] = useState(false)
+  const [voice, setVoice] = useState<VoiceValue | null>(null)
   const commentRef = useRef<HTMLTextAreaElement>(null)
+  const voiceRef = useRef<VoiceInputHandle>(null)
+  const finishing = useRef(false)
 
   const submit = useMutation({
     mutationFn: (draft: FeedbackDraft) => submitFeedback(assignmentId, draft),
@@ -85,11 +90,12 @@ export function FeedbackForm({
   const firstUnrated = criteria.find((criterion) => scores[criterion.id] === undefined)
   const hasComment = text.trim() !== ''
   const scoresMissing = checked && firstUnrated !== undefined
-  const commentMissing = checked && !hasComment
+  // Комментарий обязателен в одном из видов: текстом или голосом.
+  const commentMissing = checked && !hasComment && !voice
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (disabled || submit.isPending) return
+    if (disabled || submit.isPending || finishing.current) return
     setChecked(true)
     if (firstUnrated) {
       event.currentTarget
@@ -97,11 +103,24 @@ export function FeedbackForm({
         ?.focus()
       return
     }
-    if (!hasComment) {
+    // Если запись ещё идёт, отправка сначала останавливает и прикладывает её — голос не теряется.
+    finishing.current = true
+    let attached: VoiceValue | null
+    try {
+      attached = (await voiceRef.current?.finish()) ?? null
+    } finally {
+      finishing.current = false
+    }
+    if (!hasComment && !attached) {
       commentRef.current?.focus()
       return
     }
-    submit.mutate({ scores, text: text.trim(), audio: null })
+    submit.mutate({
+      scores,
+      text: text.trim(),
+      audio: attached?.blob ?? null,
+      ...(attached && { audioName: attached.name }),
+    })
   }
 
   const commentId = `${id}-comment`
@@ -109,7 +128,7 @@ export function FeedbackForm({
   const commentError = `${commentId}-error`
 
   return (
-    <form className="feedback" onSubmit={onSubmit} noValidate>
+    <form className="feedback" onSubmit={(event) => void onSubmit(event)} noValidate>
       {criteria.map((criterion) => (
         <ScoreScale
           key={criterion.id}
@@ -148,6 +167,8 @@ export function FeedbackForm({
           </span>
         )}
       </div>
+
+      <VoiceInput ref={voiceRef} value={voice} onChange={setVoice} disabled={disabled} />
 
       {scoresMissing && (
         <p className="note note--error" role="alert">
