@@ -1,0 +1,63 @@
+/* Мир: библиотечный формуляр. Коленкор оболочки, белые листы, чернила штемпельной подушки. */
+:root {
+  /* Оболочка — бутылочно-зелёный коленкор */
+  --cloth: #1d4a3a;
+  --cloth-deep: #143528;
+  --on-cloth: #eef5f0;
+  --on-cloth-muted: #b9d0c3;
+
+  /* Поверхности */
+  --ground: #ecf1ed;
+  --sheet: #ffffff;
+  --sheet-sunk: #f4f7f4;
+  --rule: #cdd8d0;
+  --rule-strong: #9fb0a5;
+
+  /* Текст (серый подкрашен зелёным фоном) */
+  --ink: #16211b;
+  --ink-soft: #46554c;
+  --ink-faint: #5d6c63;
+
+  /* Чернила штемпеля — только на том, что можно нажать */
+  --stamp: #5632a8;
+  --stamp-deep: #43258a;
+  --stamp-wash: #efeafa;
+  --on-stamp: #ffffff;
+
+  /* Состояния выдачи */
+  --due: #a8231c; /* срок истекает / ошибка */
+  --due-wash: #fbebe9;
+  --returned: #17694a; /* проверено */
+  --returned-wash: #e4f3ea;
+  --waiting: #7a5200; /* ждёт */
+  --waiting-wash: #fbf1d9;
+
+  /* Шрифты */
+  --font-ui: 'Golos Text', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-data: 'PT Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  /* Шкала текста */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.625rem;
+  --text-2xl: 2.25rem;
+
+  /* Шаг сетки 4px */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4.5rem;
+
+  --radius: 3px; /* картон формуляра, не «таблетки» */
+  --lift: 0 1px 0 rgb(22 33 27 / 0.04), 0 6px 18px -10px rgb(22 33 27 / 0.35);
+  --focus: 0 0 0 2px var(--sheet), 0 0 0 4px var(--stamp);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --page-width: 72rem;
+}
