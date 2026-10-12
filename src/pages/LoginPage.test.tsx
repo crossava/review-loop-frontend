@@ -65,6 +65,18 @@ test('пустую форму не отправляет', async () => {
   await user.click(screen.getByRole('button', { name: 'Войти' }))
 
   expect(authApi.loginOrganizer).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent('Введите имя и секрет организатора')
+  expect(screen.getByLabelText('Ваше имя')).toHaveFocus()
+})
+
+test('без секрета фокус уходит в поле секрета', async () => {
+  const { user } = renderAt('/')
+
+  await user.type(screen.getByLabelText('Ваше имя'), 'Мария Ивановна')
+  await user.click(screen.getByRole('button', { name: 'Войти' }))
+
+  expect(authApi.loginOrganizer).not.toHaveBeenCalled()
+  expect(screen.getByLabelText('Секрет организатора')).toHaveFocus()
 })
 
 test('подсказывает проверяющему, как войти', () => {

@@ -81,7 +81,9 @@ a:hover {
 }
 
 :focus-visible {
-  outline: none;
+  /* Прозрачная обводка остаётся видимой в режиме высокой контрастности, где тень пропадает. */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   box-shadow: var(--focus);
   border-radius: var(--radius);
 }

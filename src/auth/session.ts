@@ -27,12 +27,21 @@ export function loadSession(): Session | null {
   }
 }
 
+// Хранилище может быть недоступно (приватный режим, квота): тогда сессия живёт до закрытия вкладки.
 export function saveSession(session: Session): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+  } catch {
+    /* вход всё равно состоится — в памяти */
+  }
 }
 
 export function clearSession(): void {
-  localStorage.removeItem(STORAGE_KEY)
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    /* нечего очищать */
+  }
 }
 
 /** Раздел приложения, в котором работает пользователь с этой ролью. */

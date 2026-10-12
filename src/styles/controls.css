@@ -59,6 +59,9 @@
   font-size: var(--text-sm);
   color: var(--on-cloth-muted);
   margin-left: auto;
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
 }
 
 .shell__who strong {

@@ -113,14 +113,65 @@ test('сетевой сбой — ApiError со статусом 0', async () =>
   expect(error).toMatchObject({ status: 0, detail: 'Не удалось связаться с сервером' })
 })
 
-test('401 вызывает обработчик потери сессии', async () => {
+const organizerSession = {
+  token: 'abc',
+  reviewer: { id: 'r1', display_name: 'Организатор', role: 'organizer' as const },
+}
+
+test('401 на запрос с текущим токеном вызывает обработчик потери сессии', async () => {
   const onUnauthorized = vi.fn()
   setUnauthorizedHandler(onUnauthorized)
+  saveSession(organizerSession)
   fetchMock.mockResolvedValue(json({ detail: 'Недействительный или просроченный токен' }, 401))
 
   await api.get('/api/campaigns').catch(() => undefined)
 
   expect(onUnauthorized).toHaveBeenCalledOnce()
+})
+
+test('401 без сессии (неверный секрет на входе) сессию не трогает', async () => {
+  const onUnauthorized = vi.fn()
+  setUnauthorizedHandler(onUnauthorized)
+  fetchMock.mockResolvedValue(json({ detail: 'Неверный секрет организатора' }, 401))
+
+  await api.post('/api/auth/organizer', {}).catch(() => undefined)
+
+  expect(onUnauthorized).not.toHaveBeenCalled()
+})
+
+test('запоздавший 401 от прежней сессии не выбрасывает нового пользователя', async () => {
+  const onUnauthorized = vi.fn()
+  setUnauthorizedHandler(onUnauthorized)
+  saveSession(organizerSession)
+  fetchMock.mockImplementation(async () => {
+    // Пока запрос шёл, в этой вкладке вошёл другой пользователь.
+    saveSession({ ...organizerSession, token: 'other-user-token' })
+    return json({ detail: 'Недействительный или просроченный токен' }, 401)
+  })
+
+  await api.get('/api/campaigns').catch(() => undefined)
+
+  expect(onUnauthorized).not.toHaveBeenCalled()
+})
+
+test('успешный ответ не в JSON — понятная ошибка, а не SyntaxError', async () => {
+  fetchMock.mockResolvedValue(
+    new Response('<!doctype html><html></html>', {
+      status: 200,
+      headers: { 'Content-Type': 'text/html' },
+    }),
+  )
+
+  const error = (await api.get('/api/campaigns').catch((e: unknown) => e)) as ApiError
+
+  expect(error).toBeInstanceOf(ApiError)
+  expect(error.detail).toBe('Сервер вернул неожиданный ответ. Проверьте адрес API.')
+})
+
+test('пустое тело успешного ответа возвращает undefined', async () => {
+  fetchMock.mockResolvedValue(new Response('', { status: 200 }))
+
+  await expect(api.post('/api/assignments/1/release')).resolves.toBeUndefined()
 })
 
 test('postForm отправляет FormData без Content-Type', async () => {

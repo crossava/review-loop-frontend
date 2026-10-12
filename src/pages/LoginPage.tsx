@@ -15,6 +15,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const [name, setName] = useState('')
   const [secret, setSecret] = useState('')
+  const [incomplete, setIncomplete] = useState(false)
 
   const login = useMutation({
     mutationFn: () => loginOrganizer(name.trim(), secret),
@@ -26,9 +27,15 @@ export function LoginPage() {
 
   if (session) return <Navigate to={homePath(session.reviewer.role)} replace />
 
-  function submit(event: FormEvent) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!name.trim() || !secret) return
+    const missing = !name.trim() ? 'name' : !secret ? 'secret' : null
+    if (missing) {
+      setIncomplete(true)
+      event.currentTarget.querySelector<HTMLInputElement>(`[name="${missing}"]`)?.focus()
+      return
+    }
+    setIncomplete(false)
     login.mutate()
   }
 
@@ -41,6 +48,8 @@ export function LoginPage() {
         </div>
         <Field
           label="Ваше имя"
+          name="name"
+          aria-invalid={incomplete && !name.trim()}
           value={name}
           onChange={(event) => setName(event.target.value)}
           autoComplete="name"
@@ -49,13 +58,21 @@ export function LoginPage() {
         />
         <Field
           label="Секрет организатора"
+          name="secret"
+          aria-invalid={incomplete && !secret}
           type="password"
           value={secret}
           onChange={(event) => setSecret(event.target.value)}
           autoComplete="current-password"
           required
         />
-        <ErrorNote error={login.error} />
+        {incomplete && (!name.trim() || !secret) ? (
+          <p className="note note--error" role="alert">
+            Введите имя и секрет организатора.
+          </p>
+        ) : (
+          <ErrorNote error={login.error} />
+        )}
         <div className="form__actions">
           <button className="btn" type="submit" disabled={login.isPending}>
             {login.isPending ? 'Входим…' : 'Войти'}
