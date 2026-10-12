@@ -22,6 +22,28 @@
   overflow-wrap: anywhere;
 }
 
+/* Название не ломается по слову на строку на телефоне: таблица прокручивается вбок */
+td.table__title,
+td:has(> .table__title) {
+  min-width: 9rem;
+}
+
+/* Формуляр работы: штамп на каждый вернувшийся отзыв */
+.trail {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.trail li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-2);
+  flex-wrap: wrap;
+}
+
 .table td {
   overflow-wrap: anywhere;
 }
@@ -106,9 +128,23 @@
   white-space: nowrap;
 }
 
-.table .num--strong {
-  font-weight: 700;
+.summary .data {
   color: var(--ink);
+}
+
+/* У PT Mono одно начертание: вместо синтезированного жирного главное число выделяется
+   цветом на фоне приглушённых соседних */
+.table tbody tr:has(.num--strong) .num {
+  color: var(--ink-soft);
+}
+
+.table tbody tr .num.num--strong {
+  font-weight: 400;
+  color: var(--ink);
+}
+
+strong.data {
+  font-weight: 400;
 }
 
 .table thead .th--wrap {

@@ -53,6 +53,31 @@ test('шапка: название, статус, режим, дата запу�
   )
 })
 
+test('текущая вкладка прокручивается в видимую область — при открытии и при переходе', async () => {
+  const scrollIntoView = vi.fn()
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: scrollIntoView,
+  })
+  try {
+    vi.mocked(campaignsApi.fetchCampaign).mockResolvedValue(active)
+    vi.mocked(campaignsApi.fetchResults).mockReturnValue(new Promise(() => {}))
+    vi.mocked(campaignsApi.fetchWorks).mockResolvedValue([])
+    const { user } = renderAt('/organizer/campaigns/c1/results', { as: organizer })
+
+    const results = await screen.findByRole('link', { name: 'Результаты' })
+    await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(results))
+    expect(scrollIntoView).toHaveBeenCalledWith({ inline: 'nearest', block: 'nearest' })
+
+    const works = screen.getByRole('link', { name: 'Работы' })
+    await user.click(works)
+
+    await waitFor(() => expect(scrollIntoView.mock.contexts.at(-1)).toBe(works))
+  } finally {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  }
+})
+
 test('завершённая кампания: дата завершения и никаких действий', async () => {
   vi.mocked(campaignsApi.fetchCampaign).mockResolvedValue(
     makeCampaign({

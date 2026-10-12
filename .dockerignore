@@ -1,0 +1,9 @@
+.git
+node_modules
+dist
+.idea
+.claude
+.impeccable
+.env
+.env.local
+*.log

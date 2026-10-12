@@ -101,15 +101,43 @@ afterEach(() => {
 test('сводка считается из summary', async () => {
   open(active)
 
-  const summary = within(await screen.findByRole('list', { name: 'Ход проверки' }))
-  const items = summary.getAllByRole('listitem').map((item) => item.textContent)
+  const list = await screen.findByRole('list', { name: 'Ход проверки' })
+  const items = within(list)
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
   expect(items).toEqual([
-    'проверено работ 3 из 5',
-    'отзывов 7 из 10',
-    'в работе 1',
-    'вошли 2 из 4 участников',
+    'Проверено работ: 3 из 5',
+    'Отзывов: 7 из 10',
+    'В работе: 1',
+    'Вошли: 2 из 4 участников',
   ])
+  // Счётчики — обычный текст с моноширинными числами; штамп остаётся за событиями выдачи.
+  expect(list.querySelector('.stamp')).toBeNull()
+  expect(within(list).getByText('3 из 5')).toHaveClass('data')
   expect(campaignsApi.fetchResults).toHaveBeenCalledWith('c1')
+})
+
+test('под названием проверенной работы — формуляр: штамп «проверено» с датой и имя проверяющего', async () => {
+  const later = {
+    ...reviewed,
+    reviews: [reviewed.reviews[0]!, { ...reviewed.reviews[1]!, created_at: '2026-10-14T09:30:00' }],
+  }
+  open(active, resultsOf(active, { works: [later, waiting] }))
+
+  const table = within(await screen.findByRole('table', { name: 'Результаты по работам' }))
+  const row = table.getByText('Отчёт по практике').closest('tr')!
+  const trail = within(within(row).getByRole('list', { name: 'Формуляр проверки' }))
+  const entries = trail.getAllByRole('listitem').map((item) => item.textContent)
+  expect(entries).toEqual([
+    'проверено 13.10 14:05 Иван Петрович',
+    'проверено 14.10 09:30 Ольга Сергеевна',
+  ])
+  expect(trail.getByText('проверено 13.10 14:05')).toHaveClass('stamp', 'stamp--returned')
+  expect(trail.getByText('Иван Петрович')).not.toHaveClass('stamp')
+
+  const empty = table.getByText('Курсовая').closest('tr')!
+  expect(within(empty).queryByRole('list')).not.toBeInTheDocument()
+  expect(within(empty).getByText('ждёт')).toHaveClass('stamp--waiting')
 })
 
 test('строка работы: средние по критериям с запятой, без отзывов — прочерки', async () => {

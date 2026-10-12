@@ -171,13 +171,26 @@
   color: var(--stamp-deep);
 }
 
+/* Разрушительное действие в покое — спокойный контур: красный появляется на подтверждении */
 .btn--danger {
+  background: transparent;
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+
+.btn--danger:hover {
+  background: var(--sheet-sunk);
+  border-color: var(--ink-soft);
+  color: var(--ink);
+}
+
+.btn--danger-confirm {
   background: transparent;
   border-color: var(--due);
   color: var(--due);
 }
 
-.btn--danger:hover {
+.btn--danger-confirm:hover {
   background: var(--due-wash);
   border-color: var(--due);
   color: var(--due);
@@ -339,8 +352,9 @@
   color: var(--ink-soft);
 }
 
+/* Выдано / идёт: это статус, а не кнопка — чернила обычные, не штемпельные */
 .stamp--out {
-  color: var(--stamp);
+  color: var(--ink);
 }
 
 .stamp--returned {
@@ -397,6 +411,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Моноширинный — только для самих чисел; подпись столбца остаётся в шрифте интерфейса */
+.table thead .num {
+  font-family: inherit;
+}
+
 /* ---------- Вкладки ---------- */
 .tabs {
   display: flex;
@@ -404,6 +423,12 @@
   border-bottom: 1px solid var(--rule-strong);
   margin-bottom: var(--s-5);
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .tabs a {
@@ -511,5 +536,39 @@
   .shell__main {
     padding-left: var(--s-4);
     padding-right: var(--s-4);
+  }
+
+  /* Шапка на телефоне — не больше двух плотных строк: бренд с разделами, имя с «Выйти» */
+  .shell__bar-inner {
+    padding-top: var(--s-2);
+    padding-bottom: var(--s-2);
+    gap: var(--s-1) var(--s-3);
+  }
+
+  .shell__brand {
+    font-size: var(--text-md);
+  }
+
+  .shell__nav {
+    gap: var(--s-3);
+  }
+
+  .shell__who {
+    gap: var(--s-2);
+    flex-wrap: nowrap;
+  }
+
+  .shell__who > span {
+    min-width: 0;
+  }
+
+  /* Роль остаётся в разметке для скринридера; имя видно всегда */
+  .shell__role {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
