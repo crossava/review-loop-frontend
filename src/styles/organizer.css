@@ -41,3 +41,173 @@
   font-size: var(--text-xs);
   color: var(--ink-soft);
 }
+
+/* ---------- Шапка кампании ---------- */
+.campaign-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-5);
+  flex-wrap: wrap;
+  margin-bottom: var(--s-5);
+}
+
+.campaign-head__main {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.campaign-head__main h1 {
+  overflow-wrap: anywhere;
+}
+
+.campaign-head__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  flex-wrap: wrap;
+  margin-top: var(--s-3);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.campaign-head__about {
+  margin-top: var(--s-3);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.campaign-head__actions {
+  flex: 0 1 24rem;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.requirements {
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.requirements ul {
+  list-style: disc;
+  padding-left: var(--s-4);
+}
+
+/* ---------- Формы кабинета ---------- */
+.fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: var(--s-1);
+}
+
+.fieldset legend {
+  padding: 0;
+  margin-bottom: var(--s-1);
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--s-3);
+  align-items: start;
+  padding: var(--s-2) 0;
+}
+
+.choice input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.125rem 0 0;
+  accent-color: var(--stamp);
+}
+
+.choice label {
+  font-weight: 500;
+}
+
+.choice .field__hint {
+  grid-column: 2;
+}
+
+.choices-inline {
+  display: flex;
+  gap: var(--s-2) var(--s-5);
+  flex-wrap: wrap;
+}
+
+.fieldset:disabled .choice label {
+  color: var(--ink-faint);
+}
+
+.input:disabled,
+.textarea:disabled {
+  background: var(--sheet-sunk);
+  border-color: var(--rule);
+  color: var(--ink-soft);
+  cursor: not-allowed;
+}
+
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 8rem));
+  gap: var(--s-3);
+}
+
+.input--short {
+  max-width: 8rem;
+}
+
+.textarea--short {
+  min-height: 5rem;
+}
+
+/* ---------- Критерии ---------- */
+.criteria {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.criteria__row {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: var(--s-3);
+  padding-bottom: var(--s-4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.criteria__n {
+  padding-top: 2rem;
+  color: var(--ink-soft);
+  text-align: right;
+}
+
+.criteria__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--s-3);
+}
+
+.criteria__actions {
+  grid-column: 2;
+  display: flex;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+.criteria-list {
+  list-style: decimal;
+  padding-left: var(--s-5);
+  display: grid;
+  gap: var(--s-3);
+}
+
+.criteria-list li::marker {
+  font-family: var(--font-data);
+  color: var(--ink-soft);
+}
+
+.criteria-list p {
+  font-size: var(--text-sm);
+}
