@@ -1,7 +1,8 @@
 import { useId } from 'react'
-import type { InputHTMLAttributes, ReactNode } from 'react'
+import type { InputHTMLAttributes, ReactNode, Ref } from 'react'
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
+  ref?: Ref<HTMLInputElement>
   label: string
   hint?: ReactNode
   /** Текст ошибки проверки: поле помечается aria-invalid, сообщение объявляется. */

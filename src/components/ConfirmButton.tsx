@@ -8,6 +8,8 @@ type ConfirmButtonProps = {
   danger?: boolean
   pending?: boolean
   small?: boolean
+  /** К чему относится действие — когда одинаковых кнопок на экране несколько (строки таблицы). */
+  about?: string
 }
 
 /**
@@ -21,6 +23,7 @@ export function ConfirmButton({
   danger = false,
   pending = false,
   small = false,
+  about,
 }: ConfirmButtonProps) {
   const [armed, setArmed] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -57,6 +60,7 @@ export function ConfirmButton({
         type="button"
         className={`btn ${danger ? 'btn--danger' : 'btn--quiet'}${size}`}
         disabled={pending}
+        aria-label={about ? `${label}: ${about}` : undefined}
         onClick={() => setArmed(true)}
       >
         {label}
@@ -65,7 +69,12 @@ export function ConfirmButton({
   }
 
   return (
-    <span className="confirm" role="group" aria-label={label} onKeyDown={onKeyDown}>
+    <span
+      className="confirm"
+      role="group"
+      aria-label={about ? `${label}: ${about}` : label}
+      onKeyDown={onKeyDown}
+    >
       <button
         type="button"
         className={`btn ${danger ? 'btn--danger' : ''}${size}`}
