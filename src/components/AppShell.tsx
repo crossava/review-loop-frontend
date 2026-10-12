@@ -1,14 +1,8 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
 
-import type { Role } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { homePath } from '../auth/session'
-
-const ROLE_LABELS: Record<Role, string> = {
-  organizer: 'организатор',
-  expert: 'эксперт',
-  student: 'студент',
-}
+import { ROLE_LABELS } from '../lib/labels'
 
 export function AppShell() {
   const { session, signOut } = useAuth()

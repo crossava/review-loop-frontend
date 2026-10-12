@@ -1,0 +1,43 @@
+/* Кабинет организатора. Только токены из tokens.css. */
+
+.loading {
+  padding: var(--s-5) 0;
+  color: var(--ink-soft);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Подтверждение в две ступени — на месте исходной кнопки */
+.confirm {
+  display: inline-flex;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+/* ---------- Таблицы кабинета ---------- */
+.table__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.table td {
+  overflow-wrap: anywhere;
+}
+
+.table td.data {
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.table .table__actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table__sub {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
