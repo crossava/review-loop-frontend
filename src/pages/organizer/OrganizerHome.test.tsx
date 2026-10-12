@@ -60,6 +60,7 @@ test('пока список загружается, об этом сказано
   renderAt('/organizer', { as: organizer })
 
   expect(screen.getByText('Загружаем…')).toHaveAttribute('aria-busy', 'true')
+  expect(screen.getByRole('status')).toHaveTextContent('Загружаем…')
 })
 
 test('ошибка загрузки показана как alert', async () => {

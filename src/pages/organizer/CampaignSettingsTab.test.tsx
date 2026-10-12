@@ -119,17 +119,51 @@ test('редактор критериев: добавить, перестави�
   const added = editor.getAllByLabelText('Критерий')[2]!
   expect(added).toHaveFocus()
   await user.type(added, ' Оформление ')
+  expect(
+    editor.getByText(
+      'Есть несохранённые изменения критериев — сохраните их до запуска проверки.',
+    ),
+  ).toBeInTheDocument()
   await user.click(editor.getByRole('button', { name: 'Выше, критерий 3' }))
+  // фокус остаётся на перемещённой строке
+  expect(editor.getByRole('button', { name: 'Выше, критерий 2' })).toHaveFocus()
   await user.click(editor.getByRole('button', { name: 'Убрать, критерий 1' }))
+  // фокус переходит в следующий критерий
+  expect(editor.getAllByLabelText('Критерий')[0]).toHaveFocus()
+  expect(editor.getAllByLabelText('Критерий')[0]).toHaveValue(' Оформление ')
   await user.click(editor.getByRole('button', { name: 'Ниже, критерий 1' }))
+  // строка стала последней: «Ниже» недоступна, фокус на её «Выше»
+  expect(editor.getByRole('button', { name: 'Выше, критерий 2' })).toHaveFocus()
   await user.click(editor.getByRole('button', { name: 'Добавить критерий' }))
   await user.click(editor.getByRole('button', { name: 'Сохранить критерии' }))
 
   expect(await editor.findByText('Критерии сохранены')).toBeInTheDocument()
+  expect(editor.queryByText(/Есть несохранённые изменения критериев/)).not.toBeInTheDocument()
   expect(campaignsApi.replaceCriteria).toHaveBeenCalledWith('c1', [
     { title: 'Выводы', description: 'Следуют ли из данных' },
     { title: 'Оформление', description: null },
   ])
+})
+
+test('после «Убрать» у последней строки фокус уходит на «Добавить критерий»', async () => {
+  const { user } = open(makeCampaign({ criteria }))
+
+  const editor = within(await screen.findByRole('region', { name: 'Критерии оценки' }))
+  expect(editor.queryByText(/Есть несохранённые изменения критериев/)).not.toBeInTheDocument()
+  await user.click(editor.getByRole('button', { name: 'Убрать, критерий 2' }))
+
+  expect(editor.getAllByLabelText('Критерий')).toHaveLength(1)
+  expect(editor.getByRole('button', { name: 'Добавить критерий' })).toHaveFocus()
+})
+
+test('«Выше» у второй строки: она стала первой, фокус на её «Ниже»', async () => {
+  const { user } = open(makeCampaign({ criteria }))
+
+  const editor = within(await screen.findByRole('region', { name: 'Критерии оценки' }))
+  await user.click(editor.getByRole('button', { name: 'Выше, критерий 2' }))
+
+  expect(editor.getAllByLabelText('Критерий')[0]).toHaveValue('Выводы')
+  expect(editor.getByRole('button', { name: 'Ниже, критерий 1' })).toHaveFocus()
 })
 
 test('у крайних строк нельзя двигать за край', async () => {

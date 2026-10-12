@@ -115,7 +115,7 @@ test('сводка считается из summary', async () => {
 test('строка работы: средние по критериям с запятой, без отзывов — прочерки', async () => {
   open(active)
 
-  const table = within(await screen.findByRole('table'))
+  const table = within(await screen.findByRole('table', { name: 'Результаты по работам' }))
   expect(table.getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
     'Работа',
     'Отзывов',

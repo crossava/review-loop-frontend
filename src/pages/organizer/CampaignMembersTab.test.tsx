@@ -110,6 +110,24 @@ test('удаление не вошедшего участника — после
 
   expect(await screen.findByText(EMPTY)).toBeInTheDocument()
   expect(campaignsApi.removeMember).toHaveBeenCalledWith('m1')
+  expect(screen.getByLabelText('Имя')).toHaveFocus()
+})
+
+test('удаление при скрытой форме: фокус уходит на пояснение, а не теряется', async () => {
+  vi.mocked(campaignsApi.removeMember).mockResolvedValue(undefined)
+  const { user } = open(
+    makeCampaign({ mode: 'p2p', status: 'active', started_at: '2026-10-12T11:00:00' }),
+    [makeMember({ role: 'student' }), joined],
+  )
+
+  await user.click(await screen.findByRole('button', { name: 'Удалить: Иван Петрович' }))
+  vi.mocked(campaignsApi.fetchMembers).mockResolvedValue([joined])
+  await user.click(screen.getByRole('button', { name: 'Да, удалить' }))
+
+  await waitFor(() => expect(screen.queryByText('Иван Петрович')).not.toBeInTheDocument())
+  expect(
+    screen.getByText('Проверка запущена: состав участников взаимной проверки зафиксирован.'),
+  ).toHaveFocus()
 })
 
 test('отказ при удалении (409 — автор работы) показан над таблицей', async () => {

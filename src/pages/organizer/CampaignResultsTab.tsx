@@ -51,7 +51,7 @@ export function CampaignResultsTab() {
       <ul className="summary" aria-label="Ход проверки">
         <li>
           <span>проверено работ</span>{' '}
-          <Stamp tone="returned">
+          <Stamp tone={summary.works_reviewed > 0 ? 'returned' : 'neutral'}>
             {summary.works_reviewed} из {summary.works_total}
           </Stamp>
         </li>
@@ -101,7 +101,7 @@ function ResultsTable({ results }: { results: Results }) {
 
   return (
     <div className="sheet sheet--flush table-wrap">
-      <table className="table">
+      <table className="table" aria-label="Результаты по работам">
         <thead>
           <tr>
             <th scope="col">Работа</th>

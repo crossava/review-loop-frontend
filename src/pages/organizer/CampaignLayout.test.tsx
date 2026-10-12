@@ -135,6 +135,8 @@ test('«Завершить проверку» требует подтвержд�
   const head = screen.getByRole('region', { name: 'Кампания' })
   expect(await within(head).findByText('завершена', { selector: '.stamp' })).toBeInTheDocument()
   expect(campaignsApi.finishCampaign).toHaveBeenCalledWith('c1')
+  // кнопка исчезла — фокус на заголовке кампании, а не на <body>
+  expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
 })
 
 test('удаление черновика после подтверждения ведёт к списку', async () => {

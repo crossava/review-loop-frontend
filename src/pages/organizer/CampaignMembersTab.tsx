@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, RefObject } from 'react'
 
 import { addMember, fetchMembers, removeMember } from '../../api/campaigns'
 import type { Campaign, Member } from '../../api/types'
@@ -36,27 +36,37 @@ function useMembersRefresh(campaignId: string) {
 export function CampaignMembersTab() {
   const campaign = useCampaign()
   const closed = closedReason(campaign)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const closedRef = useRef<HTMLParagraphElement>(null)
 
   return (
     <div className="stack stack--loose">
       {closed ? (
-        <p className="note">{closed}</p>
+        <p className="note" ref={closedRef} tabIndex={-1}>
+          {closed}
+        </p>
       ) : (
         <section className="sheet" aria-labelledby="members-invite">
           <h2 id="members-invite">Пригласить проверяющего</h2>
-          <InviteForm campaign={campaign} />
+          <InviteForm campaign={campaign} nameRef={nameRef} />
         </section>
       )}
-      <MembersList campaign={campaign} canInvite={!closed} />
+      {/* Удалённая строка уносит с собой кнопку — фокус переводим на то, что останется. */}
+      <MembersList
+        campaign={campaign}
+        canInvite={!closed}
+        onRemoved={() => (nameRef.current ?? closedRef.current)?.focus()}
+      />
     </div>
   )
 }
 
-function InviteForm({ campaign }: { campaign: Campaign }) {
+type InviteFormProps = { campaign: Campaign; nameRef: RefObject<HTMLInputElement | null> }
+
+function InviteForm({ campaign, nameRef }: InviteFormProps) {
   const refresh = useMembersRefresh(campaign.id)
   const [name, setName] = useState('')
   const [missing, setMissing] = useState(false)
-  const nameRef = useRef<HTMLInputElement>(null)
 
   const invite = useMutation({
     mutationFn: () => addMember(campaign.id, name.trim()),
@@ -112,7 +122,9 @@ function InviteForm({ campaign }: { campaign: Campaign }) {
   )
 }
 
-function MembersList({ campaign, canInvite }: { campaign: Campaign; canInvite: boolean }) {
+type MembersListProps = { campaign: Campaign; canInvite: boolean; onRemoved: () => void }
+
+function MembersList({ campaign, canInvite, onRemoved }: MembersListProps) {
   const refresh = useMembersRefresh(campaign.id)
   const members = useQuery({
     queryKey: ['members', campaign.id],
@@ -120,7 +132,10 @@ function MembersList({ campaign, canInvite }: { campaign: Campaign; canInvite: b
   })
   const remove = useMutation({
     mutationFn: (member: Member) => removeMember(member.id),
-    onSuccess: refresh,
+    onSuccess: () => {
+      refresh()
+      onRemoved()
+    },
   })
 
   if (members.isPending) return <Loading />

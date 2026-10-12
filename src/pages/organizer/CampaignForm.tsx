@@ -202,6 +202,8 @@ export function CampaignForm({
               name="scale_min"
               type="number"
               inputMode="numeric"
+              min={0}
+              max={1000}
               value={draft.scaleMin}
               onChange={(event) => set('scaleMin', event.target.value)}
               aria-invalid={errors.scale ? true : undefined}
@@ -218,6 +220,8 @@ export function CampaignForm({
               name="scale_max"
               type="number"
               inputMode="numeric"
+              min={0}
+              max={1000}
               value={draft.scaleMax}
               onChange={(event) => set('scaleMax', event.target.value)}
               aria-invalid={errors.scale ? true : undefined}
@@ -239,6 +243,7 @@ export function CampaignForm({
         type="number"
         inputMode="numeric"
         min={1}
+        max={50}
         value={draft.reviews}
         onChange={(event) => set('reviews', event.target.value)}
         error={errors.reviews}
@@ -251,6 +256,7 @@ export function CampaignForm({
         type="number"
         inputMode="numeric"
         min={1}
+        max={1440}
         value={draft.minutes}
         onChange={(event) => set('minutes', event.target.value)}
         error={errors.minutes}

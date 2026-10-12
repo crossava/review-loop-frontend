@@ -345,8 +345,10 @@
   border-bottom: 1px solid var(--rule);
 }
 
+/* Номер стоит в строке подписи «Критерий»: тот же кегль и интерлиньяж, без подгонки отступом */
 .criteria__n {
-  padding-top: 2rem;
+  align-self: start;
+  font-size: var(--text-sm);
   color: var(--ink-soft);
   text-align: right;
 }

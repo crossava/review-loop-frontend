@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRef } from 'react'
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom'
 
 import { deleteCampaign, fetchCampaign, finishCampaign, startCampaign } from '../../api/campaigns'
@@ -70,6 +71,7 @@ function CampaignHead({ campaign }: { campaign: Campaign }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const sync = useCampaignSync()
+  const titleRef = useRef<HTMLHeadingElement>(null)
 
   // Запуск и завершение меняют очередь и итоги — перечитываем и их.
   function afterTransition(next: Campaign) {
@@ -85,7 +87,11 @@ function CampaignHead({ campaign }: { campaign: Campaign }) {
   })
   const finish = useMutation({
     mutationFn: () => finishCampaign(campaign.id),
-    onSuccess: afterTransition,
+    onSuccess: (next) => {
+      afterTransition(next)
+      // Кнопка завершения исчезает вместе с фокусом — возвращаем его на заголовок кампании.
+      titleRef.current?.focus()
+    },
   })
   const remove = useMutation({
     mutationFn: () => deleteCampaign(campaign.id),
@@ -98,7 +104,9 @@ function CampaignHead({ campaign }: { campaign: Campaign }) {
   return (
     <section className="campaign-head" aria-label="Кампания">
       <div className="campaign-head__main">
-        <h1>{campaign.title}</h1>
+        <h1 ref={titleRef} tabIndex={-1}>
+          {campaign.title}
+        </h1>
         <p className="campaign-head__meta">
           <CampaignStatus status={campaign.status} />
           <span>{MODE_LABELS[campaign.mode]}</span>

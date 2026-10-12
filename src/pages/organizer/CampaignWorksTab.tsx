@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, RefObject } from 'react'
 
 import {
   addUrlWork,
@@ -46,6 +46,7 @@ function useWorksRefresh(campaign: Campaign) {
 export function CampaignWorksTab() {
   const campaign = useCampaign()
   const closed = closedReason(campaign)
+  const titleRef = useRef<HTMLInputElement>(null)
 
   return (
     <div className="stack stack--loose">
@@ -54,15 +55,22 @@ export function CampaignWorksTab() {
       ) : (
         <section className="sheet" aria-labelledby="works-add">
           <h2 id="works-add">Добавить работу</h2>
-          <AddWorkForm campaign={campaign} />
+          <AddWorkForm campaign={campaign} titleRef={titleRef} />
         </section>
       )}
-      <WorksList campaign={campaign} canAdd={!closed} />
+      {/* Удалённая строка уносит с собой кнопку — фокус переводим в форму, а не теряем. */}
+      <WorksList
+        campaign={campaign}
+        canAdd={!closed}
+        onRemoved={() => titleRef.current?.focus()}
+      />
     </div>
   )
 }
 
-function AddWorkForm({ campaign }: { campaign: Campaign }) {
+type AddWorkFormProps = { campaign: Campaign; titleRef: RefObject<HTMLInputElement | null> }
+
+function AddWorkForm({ campaign, titleRef }: AddWorkFormProps) {
   const id = useId()
   const refresh = useWorksRefresh(campaign)
   const authorRequired = campaign.mode === 'p2p'
@@ -72,7 +80,6 @@ function AddWorkForm({ campaign }: { campaign: Campaign }) {
   const [url, setUrl] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [errors, setErrors] = useState<Errors>({})
-  const titleRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const add = useMutation({
@@ -132,7 +139,16 @@ function AddWorkForm({ campaign }: { campaign: Campaign }) {
                 name="kind"
                 value={value}
                 checked={kind === value}
-                onChange={() => setKind(value)}
+                onChange={() => {
+                  // Поле файла при переключении исчезает — вместе с ним сбрасываем и выбор,
+                  // иначе невидимый файл уйдёт на сервер.
+                  setKind(value)
+                  setFile(null)
+                  setErrors(({ title: titleError, author: authorError }) => ({
+                    title: titleError,
+                    author: authorError,
+                  }))
+                }}
               />
               <label htmlFor={`${id}-kind-${value}`}>{value === 'url' ? 'Ссылка' : 'Файл'}</label>
             </div>
@@ -206,7 +222,9 @@ function AddWorkForm({ campaign }: { campaign: Campaign }) {
   )
 }
 
-function WorksList({ campaign, canAdd }: { campaign: Campaign; canAdd: boolean }) {
+type WorksListProps = { campaign: Campaign; canAdd: boolean; onRemoved: () => void }
+
+function WorksList({ campaign, canAdd, onRemoved }: WorksListProps) {
   const refresh = useWorksRefresh(campaign)
   const works = useQuery({
     queryKey: ['works', campaign.id],
@@ -221,7 +239,10 @@ function WorksList({ campaign, canAdd }: { campaign: Campaign; canAdd: boolean }
   })
   const remove = useMutation({
     mutationFn: (work: Work) => deleteWork(work.id),
-    onSuccess: refresh,
+    onSuccess: () => {
+      refresh()
+      onRemoved()
+    },
   })
 
   if (works.isPending) return <Loading />

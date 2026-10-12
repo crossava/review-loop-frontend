@@ -195,6 +195,35 @@ test('удаление работы — только после подтверж
 
   expect(await screen.findByText('Работ пока нет. Добавьте первую — ссылкой или файлом.')).toBeInTheDocument()
   expect(campaignsApi.deleteWork).toHaveBeenCalledWith('w1')
+  expect(screen.getByLabelText('Название работы')).toHaveFocus()
+})
+
+test('файл, выбранный до переключения на «Ссылка» и обратно, не отправляется', async () => {
+  const file = new File(['%PDF'], 'report.pdf', { type: 'application/pdf' })
+  const { user } = open(makeCampaign())
+
+  await user.click(await screen.findByRole('radio', { name: 'Файл' }))
+  await user.upload(screen.getByLabelText('Файл работы'), file)
+  await user.click(screen.getByRole('radio', { name: 'Ссылка' }))
+  await user.click(screen.getByRole('radio', { name: 'Файл' }))
+  expect(screen.getByLabelText<HTMLInputElement>('Файл работы').files).toHaveLength(0)
+  await user.type(screen.getByLabelText('Название работы'), 'Курсовая')
+  await user.click(screen.getByRole('button', { name: 'Добавить работу' }))
+
+  expect(screen.getByText('Выберите файл')).toBeInTheDocument()
+  expect(campaignsApi.uploadFileWork).not.toHaveBeenCalled()
+})
+
+test('ошибка «Выберите файл» снимается при переключении способа', async () => {
+  const { user } = open(makeCampaign())
+
+  await user.click(await screen.findByRole('radio', { name: 'Файл' }))
+  await user.click(screen.getByRole('button', { name: 'Добавить работу' }))
+  expect(screen.getByText('Выберите файл')).toBeInTheDocument()
+  await user.click(screen.getByRole('radio', { name: 'Ссылка' }))
+  await user.click(screen.getByRole('radio', { name: 'Файл' }))
+
+  expect(screen.queryByText('Выберите файл')).not.toBeInTheDocument()
 })
 
 test('в запущенной p2p формы нет и объяснено почему', async () => {

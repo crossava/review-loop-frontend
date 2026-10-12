@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 
 import { replaceCriteria } from '../../api/campaigns'
@@ -8,6 +8,9 @@ import { ErrorNote } from '../../components/ErrorNote'
 import { useCampaignSync } from './useCampaign'
 
 type Row = { key: number; title: string; description: string }
+
+/** Куда перевести фокус после перестройки списка: элемент строки или кнопка добавления. */
+type FocusTarget = { key: number; part: 'title' | 'up' | 'down' } | 'add'
 
 let lastKey = 0
 const blankRow = (): Row => ({ key: ++lastKey, title: '', description: '' })
@@ -28,7 +31,19 @@ export function CriteriaEditor({ campaign }: { campaign: Campaign }) {
   const sync = useCampaignSync()
   const id = useId()
   const [rows, setRows] = useState(() => rowsOf(campaign))
-  const [addedKey, setAddedKey] = useState<number | null>(null)
+  const [dirty, setDirty] = useState(false)
+  const addRef = useRef<HTMLButtonElement>(null)
+  const focusNext = useRef<FocusTarget | null>(null)
+
+  // Строки переставляются и исчезают вместе с кнопкой, на которой был фокус, —
+  // после каждой перестройки ставим его туда, где пользователь продолжит работу.
+  useEffect(() => {
+    const target = focusNext.current
+    if (!target) return
+    focusNext.current = null
+    if (target === 'add') addRef.current?.focus()
+    else document.getElementById(`${id}-${target.key}-${target.part}`)?.focus()
+  }, [rows, id])
 
   const save = useMutation({
     mutationFn: () =>
@@ -43,13 +58,15 @@ export function CriteriaEditor({ campaign }: { campaign: Campaign }) {
       ),
     onSuccess: (saved) => {
       sync(saved)
-      setAddedKey(null)
       setRows(rowsOf(saved))
+      setDirty(false)
     },
   })
 
-  function change(next: Row[]) {
+  function change(next: Row[], focus?: FocusTarget) {
+    if (focus) focusNext.current = focus
     setRows(next)
+    setDirty(true)
     if (!save.isIdle) save.reset()
   }
 
@@ -61,14 +78,23 @@ export function CriteriaEditor({ campaign }: { campaign: Campaign }) {
     const row = rows[index]
     if (!row) return
     const next = rows.filter((item) => item !== row)
-    next.splice(index + shift, 0, row)
-    change(next)
+    const moved = index + shift
+    next.splice(moved, 0, row)
+    // Та же кнопка, если строкой ещё можно двигать в ту же сторону; иначе — встречная.
+    const canRepeat = shift === -1 ? moved > 0 : moved < next.length - 1
+    const part = (shift === -1) === canRepeat ? 'up' : 'down'
+    change(next, { key: row.key, part })
+  }
+
+  function remove(index: number) {
+    const next = rows.filter((_, position) => position !== index)
+    const follower = next[index]
+    change(next, follower ? { key: follower.key, part: 'title' } : 'add')
   }
 
   function add() {
     const row = blankRow()
-    setAddedKey(row.key)
-    change([...rows, row])
+    change([...rows, row], { key: row.key, part: 'title' })
   }
 
   function submit(event: FormEvent) {
@@ -99,7 +125,6 @@ export function CriteriaEditor({ campaign }: { campaign: Campaign }) {
                       id={`${id}-${row.key}-title`}
                       value={row.title}
                       onChange={(event) => edit(row.key, { title: event.target.value })}
-                      autoFocus={row.key === addedKey}
                     />
                   </div>
                   <div className="field">
@@ -118,6 +143,7 @@ export function CriteriaEditor({ campaign }: { campaign: Campaign }) {
                   <button
                     type="button"
                     className="btn btn--quiet btn--small"
+                    id={`${id}-${row.key}-up`}
                     aria-label={`Выше, критерий ${n}`}
                     disabled={index === 0}
                     onClick={() => move(index, -1)}
@@ -127,6 +153,7 @@ export function CriteriaEditor({ campaign }: { campaign: Campaign }) {
                   <button
                     type="button"
                     className="btn btn--quiet btn--small"
+                    id={`${id}-${row.key}-down`}
                     aria-label={`Ниже, критерий ${n}`}
                     disabled={index === rows.length - 1}
                     onClick={() => move(index, 1)}
@@ -137,7 +164,7 @@ export function CriteriaEditor({ campaign }: { campaign: Campaign }) {
                     type="button"
                     className="btn btn--danger btn--small"
                     aria-label={`Убрать, критерий ${n}`}
-                    onClick={() => change(rows.filter((item) => item.key !== row.key))}
+                    onClick={() => remove(index)}
                   >
                     Убрать
                   </button>
@@ -149,12 +176,17 @@ export function CriteriaEditor({ campaign }: { campaign: Campaign }) {
       )}
 
       <div>
-        <button type="button" className="btn btn--quiet" onClick={add}>
+        <button ref={addRef} type="button" className="btn btn--quiet" onClick={add}>
           Добавить критерий
         </button>
       </div>
 
       <ErrorNote error={save.error} />
+      {dirty && (
+        <p className="note">
+          Есть несохранённые изменения критериев — сохраните их до запуска проверки.
+        </p>
+      )}
       {save.isSuccess && (
         <p className="note note--ok" role="status">
           Критерии сохранены

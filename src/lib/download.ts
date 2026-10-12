@@ -7,5 +7,6 @@ export function saveBlob(blob: Blob, fileName: string): void {
   document.body.append(link)
   link.click()
   link.remove()
-  URL.revokeObjectURL(url)
+  // Не сразу: синхронный revoke отменяет начавшуюся загрузку в Firefox и Safari.
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
