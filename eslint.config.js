@@ -22,4 +22,9 @@ export default tseslint.config(
     files: ['src/api/**/*.ts', '**/*.test.{ts,tsx}', 'src/test/**'],
     rules: { 'no-restricted-globals': 'off', 'react-refresh/only-export-components': 'off' },
   },
+  {
+    // Провайдер и его хук живут рядом — так читается проще, чем два файла.
+    files: ['src/auth/AuthContext.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 )
