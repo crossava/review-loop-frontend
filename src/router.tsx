@@ -8,6 +8,7 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { CampaignCreatePage } from './pages/organizer/CampaignCreatePage'
 import { CampaignLayout } from './pages/organizer/CampaignLayout'
 import { CampaignMembersTab } from './pages/organizer/CampaignMembersTab'
+import { CampaignResultsTab } from './pages/organizer/CampaignResultsTab'
 import { CampaignSettingsTab } from './pages/organizer/CampaignSettingsTab'
 import { CampaignWorksTab } from './pages/organizer/CampaignWorksTab'
 import { OrganizerHome } from './pages/organizer/OrganizerHome'
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
               { index: true, element: <CampaignSettingsTab /> },
               { path: 'works', element: <CampaignWorksTab /> },
               { path: 'members', element: <CampaignMembersTab /> },
+              { path: 'results', element: <CampaignResultsTab /> },
             ],
           },
         ],
