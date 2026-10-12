@@ -48,7 +48,12 @@ export function ScoreScale({
   }
 
   return (
-    <fieldset className="fieldset score" aria-describedby={hintId}>
+    <fieldset
+      className="fieldset score"
+      aria-describedby={hintId}
+      aria-required="true"
+      aria-invalid={error ? true : undefined}
+    >
       <legend className="score__title">{criterion.title}</legend>
       {criterion.description && (
         <p className="field__hint" id={hintId}>
@@ -71,6 +76,7 @@ export function ScoreScale({
             step="1"
             value={raw}
             disabled={disabled}
+            aria-required="true"
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? errorId : undefined}
             onChange={(event) => typed(event.target.value)}

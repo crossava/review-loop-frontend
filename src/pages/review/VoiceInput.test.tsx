@@ -167,6 +167,67 @@ test('не аудиофайл отклонён с сообщением у пол
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
+test('файл без типа (так бывает с .m4a в Windows) получает тип по расширению', async () => {
+  const user = userEvent.setup({ applyAccept: false })
+  installMedia()
+  const { onChange } = setup()
+
+  await user.upload(fileField(), new File(['звук'], 'voice.m4a', { type: '' }))
+
+  expect(onChange).toHaveBeenCalledTimes(1)
+  const value = onChange.mock.calls[0]![0] as VoiceValue
+  expect(value.name).toBe('voice.m4a')
+  expect(value.blob.type).toBe('audio/mp4')
+  expect(await value.blob.text()).toBe('звук')
+})
+
+test.each([
+  ['a.MP3', 'audio/mpeg'],
+  ['a.aac', 'audio/aac'],
+  ['a.wav', 'audio/wav'],
+  ['a.ogg', 'audio/ogg'],
+  ['a.oga', 'audio/ogg'],
+  ['a.opus', 'audio/ogg'],
+  ['a.flac', 'audio/flac'],
+  ['a.webm', 'audio/webm'],
+  ['a.weba', 'audio/webm'],
+])('файл %s без типа отправится как %s', async (name, type) => {
+  const user = userEvent.setup({ applyAccept: false })
+  installMedia()
+  const { onChange } = setup()
+
+  await user.upload(fileField(), new File(['звук'], name, { type: '' }))
+
+  expect((onChange.mock.calls[0]![0] as VoiceValue).blob.type).toBe(type)
+})
+
+test('файл без типа и с незнакомым расширением отклонён', async () => {
+  const user = userEvent.setup({ applyAccept: false })
+  installMedia()
+  const { onChange } = setup()
+
+  await user.upload(fileField(), new File(['текст'], 'notes.txt', { type: '' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Это не аудиофайл')
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+test('пустая запись: сообщение у записи, а не у поля файла', async () => {
+  const user = userEvent.setup()
+  installMedia()
+  const { onChange } = setup()
+  await user.click(screen.getByRole('button', { name: 'Записать голосом' }))
+
+  await user.click(await screen.findByRole('button', { name: 'Остановить и прикрепить' }))
+
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Запись получилась пустой')
+  expect(alert).toHaveClass('note--error')
+  expect(fileField()).not.toHaveAttribute('aria-invalid')
+  expect(onChange).not.toHaveBeenCalled()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Записать голосом' })).toHaveFocus())
+})
+
 test('«Удалить запись» очищает значение и возвращает выбор способа', async () => {
   const user = userEvent.setup()
   installMedia()

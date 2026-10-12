@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 
 import { isStatus } from '../../api/errors'
 import { claimNext, fetchQueueState } from '../../api/queue'
-import type { QueueState } from '../../api/types'
+import type { Assignment, QueueState } from '../../api/types'
 import { CampaignStatus } from '../../components/CampaignStatus'
 import { ErrorNote } from '../../components/ErrorNote'
 import { Loading } from '../../components/Loading'
@@ -15,6 +15,9 @@ import { WorkPanel } from './WorkPanel'
 
 /** Куда перевести фокус после того, как экран перестроится. */
 type FocusTarget = 'work' | 'next' | 'claim' | 'reclaim' | null
+
+/** Выдача вместе со сроком: взяли заново с новым сроком — это уже другой ключ. */
+const lockKeyOf = (assignment: Assignment) => `${assignment.id}|${assignment.lock_expires_at}`
 
 export function ReviewDesk() {
   const { campaignId = '' } = useParams()
@@ -29,6 +32,7 @@ export function ReviewDesk() {
   })
   const [sent, setSent] = useState(false)
   const [expiredLock, setExpiredLock] = useState<string | null>(null)
+  const [trustedLock, setTrustedLock] = useState<string | null>(null)
 
   const workTitleRef = useRef<HTMLHeadingElement>(null)
   const claimRef = useRef<HTMLButtonElement>(null)
@@ -41,6 +45,15 @@ export function ReviewDesk() {
   const claim = useMutation({
     mutationFn: () => claimNext(campaignId),
     onSuccess: (assignment) => {
+      const previous = queryClient.getQueryData<QueueState>(queueKey)?.current
+      if (previous && previous.id !== assignment.id) {
+        // Работа досталась другая — черновик прежней выдачи больше никому не нужен.
+        clearDraft(previous.id)
+      } else if (previous && previous.lock_expires_at === assignment.lock_expires_at) {
+        // Та же выдача с тем же сроком: по серверу она жива, значит, спешат часы клиента.
+        // Верим серверу; настоящий сигнал об истечении — 409 при отправке.
+        setTrustedLock(lockKeyOf(assignment))
+      }
       setSent(false)
       wanted.current = 'work'
       queryClient.setQueryData<QueueState>(
@@ -51,12 +64,10 @@ export function ReviewDesk() {
     },
     onError: (error) => {
       wanted.current = 'next'
-      // «Очередь пуста» — не сбой: работу успели забрать, показываем пустое состояние.
-      if (isStatus(error, 404)) {
-        queryClient.setQueryData<QueueState>(
-          queueKey,
-          (old) => old && { ...old, current: null, available_count: 0 },
-        )
+      // 404 — очередь опустела или участие отозвано, 409 — проверку завершили. Что именно
+      // произошло, знает сервер: перечитываем состояние, и экран перестраивается по нему.
+      if (isStatus(error, 404) || isStatus(error, 409)) {
+        void queryClient.invalidateQueries({ queryKey: queueKey })
       }
     },
   })
@@ -65,6 +76,9 @@ export function ReviewDesk() {
   const busy = queue.isFetching || claim.isPending
   useEffect(() => {
     if (!wanted.current) return
+    // Следующий шаг (кнопка или пустая очередь) определяется свежим состоянием очереди:
+    // пока оно перечитывается, фокус не ставим — цель может смениться.
+    if (wanted.current === 'next' && queue.isFetching) return
     const target = {
       work: workTitleRef.current,
       next: claimRef.current ?? emptyRef.current,
@@ -89,18 +103,20 @@ export function ReviewDesk() {
 
   if (queue.isPending) return <Loading label="Загружаем очередь…" />
 
+  // 404 важнее сохранённых данных: участие могли отозвать, пока экран был открыт.
+  if (isStatus(queue.error, 404)) {
+    return (
+      <div className="sheet empty">
+        <h1>Проверка не найдена</h1>
+        <p>Возможно, ссылка ведёт на чужую проверку или её удалили.</p>
+        <Link className="btn" to="/review">
+          К моим проверкам
+        </Link>
+      </div>
+    )
+  }
+
   if (!queue.data) {
-    if (isStatus(queue.error, 404)) {
-      return (
-        <div className="sheet empty">
-          <h1>Проверка не найдена</h1>
-          <p>Возможно, ссылка ведёт на чужую проверку или её удалили.</p>
-          <Link className="btn" to="/review">
-            К моим проверкам
-          </Link>
-        </div>
-      )
-    }
     return (
       <div className="stack">
         <ErrorNote error={queue.error} />
@@ -115,8 +131,9 @@ export function ReviewDesk() {
   const minutes = campaign.lock_timeout_minutes
   const claimError = isStatus(claim.error, 404) ? null : claim.error
   // Срок привязан к конкретной выдаче: взяли работу заново — отметка «истекло» снимается сама.
-  const lockKey = current ? `${current.id}|${current.lock_expires_at}` : null
-  const expired = lockKey !== null && expiredLock === lockKey
+  const lockKey = current ? lockKeyOf(current) : null
+  const trusted = lockKey !== null && trustedLock === lockKey
+  const expired = lockKey !== null && expiredLock === lockKey && !trusted
 
   /** Работа ушла со стола (возвращена или проверена): следующий шаг — взять новую. */
   function leaveWork(returned: boolean) {
@@ -175,6 +192,7 @@ export function ReviewDesk() {
             key={current.id}
             assignment={current}
             titleRef={workTitleRef}
+            serverControlled={trusted}
             onExpire={() => {
               // Поле, в котором стоял фокус, сейчас отключится — ведём к следующему шагу.
               if (feedbackRef.current?.contains(document.activeElement)) {
@@ -193,8 +211,8 @@ export function ReviewDesk() {
             {expired && (
               <div className="stack">
                 <p className="note note--error">
-                  Время на эту работу вышло, она вернулась в очередь. Оценки и текст сохранены в
-                  черновике.
+                  Время на эту работу вышло, она вернулась в очередь. Если работа снова достанется
+                  вам, оценки и текст подставятся из черновика.
                 </p>
                 <div>
                   <button

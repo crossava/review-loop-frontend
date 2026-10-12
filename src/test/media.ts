@@ -13,6 +13,7 @@ export class FakeMediaRecorder {
   mimeType: string
   ondataavailable: ((event: { data: Blob }) => void) | null = null
   onstop: (() => void) | null = null
+  onerror: (() => void) | null = null
 
   constructor(
     readonly stream: MediaStream,
@@ -38,7 +39,25 @@ export class FakeMediaRecorder {
   }
 }
 
-type Track = { stop: ReturnType<typeof vi.fn> }
+type Track = {
+  stop: ReturnType<typeof vi.fn>
+  addEventListener: (type: string, listener: () => void) => void
+  /** Микрофон отключили или доступ отозвали. */
+  end: () => void
+}
+
+function makeTrack(): Track {
+  const listeners: Array<() => void> = []
+  return {
+    stop: vi.fn(),
+    addEventListener: (type, listener) => {
+      if (type === 'ended') listeners.push(listener)
+    },
+    end: () => {
+      for (const listener of listeners) listener()
+    },
+  }
+}
 
 /**
  * Подставить MediaRecorder и navigator.mediaDevices. `deny` — имя ошибки, с которой
@@ -47,7 +66,7 @@ type Track = { stop: ReturnType<typeof vi.fn> }
 export function installMedia(options: { deny?: string } = {}) {
   FakeMediaRecorder.instances = []
   FakeMediaRecorder.supported = new Set(['audio/webm;codecs=opus', 'audio/webm'])
-  const tracks: Track[] = [{ stop: vi.fn() }]
+  const tracks: Track[] = [makeTrack()]
   const getUserMedia = vi.fn(async () => {
     if (options.deny) throw new DOMException('нет доступа', options.deny)
     return { getTracks: () => tracks } as unknown as MediaStream

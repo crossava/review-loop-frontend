@@ -64,7 +64,12 @@ export function FeedbackForm({
   const [voice, setVoice] = useState<VoiceValue | null>(null)
   const commentRef = useRef<HTMLTextAreaElement>(null)
   const voiceRef = useRef<VoiceInputHandle>(null)
-  const finishing = useRef(false)
+  /** Идёт остановка записи перед отправкой. */
+  const [finalising, setFinalising] = useState(false)
+  /** Самые свежие оценки и текст — их читает отправка после остановки записи. */
+  const latest = useRef(initial)
+  /** Второе нажатие «Отправить» до перерисовки не должно запустить вторую отправку. */
+  const guard = useRef(false)
 
   const submit = useMutation({
     mutationFn: (draft: FeedbackDraft) => submitFeedback(assignmentId, draft),
@@ -75,27 +80,31 @@ export function FeedbackForm({
   })
 
   function rate(criterionId: string, value: number | null) {
-    const next = { ...scores }
+    const next = { ...latest.current.scores }
     if (value === null) delete next[criterionId]
     else next[criterionId] = value
+    latest.current = { ...latest.current, scores: next }
     setScores(next)
-    saveDraft(assignmentId, { scores: next, text })
+    saveDraft(assignmentId, latest.current)
   }
 
   function write(next: string) {
+    latest.current = { ...latest.current, text: next }
     setText(next)
-    saveDraft(assignmentId, { scores, text: next })
+    saveDraft(assignmentId, latest.current)
   }
 
   const firstUnrated = criteria.find((criterion) => scores[criterion.id] === undefined)
   const hasComment = text.trim() !== ''
   const scoresMissing = checked && firstUnrated !== undefined
-  // Комментарий обязателен в одном из видов: текстом или голосом.
-  const commentMissing = checked && !hasComment && !voice
+  // Комментарий обязателен в одном из видов: текстом или голосом. Сообщение — одно за раз:
+  // пока не хватает оценок, о комментарии не напоминаем.
+  const commentMissing = checked && !firstUnrated && !hasComment && !voice
+  const busy = finalising || submit.isPending
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (disabled || submit.isPending || finishing.current) return
+    if (disabled || busy || guard.current) return
     setChecked(true)
     if (firstUnrated) {
       event.currentTarget
@@ -104,20 +113,24 @@ export function FeedbackForm({
       return
     }
     // Если запись ещё идёт, отправка сначала останавливает и прикладывает её — голос не теряется.
-    finishing.current = true
+    // На это время форма заперта, а оценки и текст читаются уже после остановки записи.
+    guard.current = true
+    setFinalising(true)
     let attached: VoiceValue | null
     try {
       attached = (await voiceRef.current?.finish()) ?? null
     } finally {
-      finishing.current = false
+      guard.current = false
+      setFinalising(false)
     }
-    if (!hasComment && !attached) {
+    const current = latest.current
+    if (!current.text.trim() && !attached) {
       commentRef.current?.focus()
       return
     }
     submit.mutate({
-      scores,
-      text: text.trim(),
+      scores: current.scores,
+      text: current.text.trim(),
       audio: attached?.blob ?? null,
       ...(attached && { audioName: attached.name }),
     })
@@ -139,7 +152,7 @@ export function FeedbackForm({
           value={scores[criterion.id] ?? null}
           onChange={(value) => rate(criterion.id, value)}
           missing={checked}
-          disabled={disabled}
+          disabled={disabled || finalising}
         />
       ))}
 
@@ -154,6 +167,7 @@ export function FeedbackForm({
           name="text"
           value={text}
           disabled={disabled}
+          readOnly={finalising}
           aria-describedby={commentMissing ? `${commentHint} ${commentError}` : commentHint}
           aria-invalid={commentMissing ? true : undefined}
           onChange={(event) => write(event.target.value)}
@@ -177,8 +191,8 @@ export function FeedbackForm({
       )}
       <ErrorNote error={submit.error} />
       <div className="form__actions">
-        <button className="btn" type="submit" disabled={disabled || submit.isPending}>
-          {submit.isPending ? 'Отправляем…' : 'Отправить отзыв'}
+        <button className="btn" type="submit" disabled={disabled || busy}>
+          {busy ? 'Отправляем…' : 'Отправить отзыв'}
         </button>
         {isStatus(submit.error, 409) && (
           <button type="button" className="btn btn--quiet" onClick={onRefreshQueue}>

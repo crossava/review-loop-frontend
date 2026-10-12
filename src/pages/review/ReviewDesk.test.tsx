@@ -162,14 +162,54 @@ test('уже взятая работа показана сразу после з
 test('очередь опустела к моменту взятия (404): пустое состояние без ошибки', async () => {
   vi.mocked(queueApi.claimNext).mockRejectedValue(new ApiError(404, 'Очередь пуста'))
   const { user } = open(makeQueueState({ done_count: 1, available_count: 1 }))
+  const claim = await screen.findByRole('button', { name: 'Взять следующую работу' })
+  // Что именно значит 404, решает перечитанное состояние очереди.
+  vi.mocked(queueApi.fetchQueueState).mockResolvedValue(
+    makeQueueState({ done_count: 1, available_count: 0 }),
+  )
 
-  await user.click(await screen.findByRole('button', { name: 'Взять следующую работу' }))
+  await user.click(claim)
 
   const heading = await screen.findByRole('heading', { name: 'Очередь пуста' })
+  expect(queueApi.fetchQueueState).toHaveBeenCalledTimes(2)
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.queryByText('Очередь пуста', { selector: '.note' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Взять следующую работу' })).not.toBeInTheDocument()
   await waitFor(() => expect(heading).toHaveFocus())
+})
+
+test('404 при взятии, а участие в проверке отозвано: «Проверка не найдена»', async () => {
+  vi.mocked(queueApi.claimNext).mockRejectedValue(new ApiError(404, 'Кампания не найдена'))
+  const { user } = open(makeQueueState({ available_count: 1 }))
+  const claim = await screen.findByRole('button', { name: 'Взять следующую работу' })
+  vi.mocked(queueApi.fetchQueueState).mockRejectedValue(new ApiError(404, 'Кампания не найдена'))
+
+  await user.click(claim)
+
+  expect(await screen.findByRole('heading', { name: 'Проверка не найдена' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'К моим проверкам' })).toHaveAttribute('href', '/review')
+  expect(screen.queryByRole('heading', { name: 'Очередь пуста' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Взять следующую работу' })).not.toBeInTheDocument()
+})
+
+test('409 при взятии, потому что проверку завершили: показано «завершена», а не тупик с ошибкой', async () => {
+  vi.mocked(queueApi.claimNext).mockRejectedValue(new ApiError(409, 'Проверка уже завершена'))
+  const { user } = open(makeQueueState({ done_count: 3, available_count: 1 }))
+  const claim = await screen.findByRole('button', { name: 'Взять следующую работу' })
+  vi.mocked(queueApi.fetchQueueState).mockResolvedValue(
+    makeQueueState({
+      campaign: makeCampaign({ status: 'finished', finished_at: '2026-10-20T17:30:00' }),
+      done_count: 3,
+    }),
+  )
+
+  await user.click(claim)
+
+  expect(
+    await screen.findByText('Проверка завершена. Спасибо — ваших отзывов: 3.'),
+  ).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Взять следующую работу' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
 test('другая ошибка взятия работы показана, кнопка снова доступна', async () => {

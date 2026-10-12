@@ -99,6 +99,22 @@ export function useVoiceRecorder(onAutoStop?: (blob: Blob) => void) {
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) chunks.push(event.data)
       }
+      // Запись оборвалась сама (сбой, микрофон отключили, доступ отозвали): записанное не теряем.
+      const interrupted = () => {
+        if (session.current?.recorder !== recorder) return
+        void finish(true).then((blob) => {
+          if (!mounted.current) return
+          if (blob) {
+            reset()
+            autoStop.current?.(blob)
+          } else {
+            setSeconds(0)
+            setStatus('error')
+          }
+        })
+      }
+      recorder.onerror = interrupted
+      for (const track of stream.getTracks()) track.addEventListener('ended', interrupted)
       recorder.start()
 
       const startedAt = Date.now()

@@ -137,6 +137,55 @@ test('автостоп по лимиту в 10 минут: запись отда
   expect(await (onAutoStop.mock.calls[0]![0] as Blob).text()).toBe('длинная запись')
 })
 
+test('ошибка записи: собранное отдаётся через onAutoStop, микрофон отпущен', async () => {
+  const media = installMedia()
+  const onAutoStop = vi.fn()
+  const { result } = renderHook(() => useVoiceRecorder(onAutoStop))
+  await act(() => result.current.start())
+  media.recorder().emit('до сбоя')
+
+  await act(async () => {
+    media.recorder().onerror?.()
+  })
+
+  expect(result.current.status).toBe('idle')
+  expect(media.recorder().state).toBe('inactive')
+  expect(media.tracks[0]!.stop).toHaveBeenCalledTimes(1)
+  expect(onAutoStop).toHaveBeenCalledTimes(1)
+  expect(await (onAutoStop.mock.calls[0]![0] as Blob).text()).toBe('до сбоя')
+})
+
+test('микрофон отключили, записать ничего не успели → error', async () => {
+  const media = installMedia()
+  const onAutoStop = vi.fn()
+  const { result } = renderHook(() => useVoiceRecorder(onAutoStop))
+  await act(() => result.current.start())
+
+  await act(async () => {
+    media.tracks[0]!.end()
+  })
+
+  expect(result.current.status).toBe('error')
+  expect(result.current.seconds).toBe(0)
+  expect(media.recorder().state).toBe('inactive')
+  expect(onAutoStop).not.toHaveBeenCalled()
+})
+
+test('микрофон отключили посреди записи: записанное не теряется', async () => {
+  const media = installMedia()
+  const onAutoStop = vi.fn()
+  const { result } = renderHook(() => useVoiceRecorder(onAutoStop))
+  await act(() => result.current.start())
+  media.recorder().emit('полфразы')
+
+  await act(async () => {
+    media.tracks[0]!.end()
+  })
+
+  expect(result.current.status).toBe('idle')
+  expect(onAutoStop).toHaveBeenCalledTimes(1)
+})
+
 test('при размонтировании запись прекращается и микрофон отпускается', async () => {
   const media = installMedia()
   const { result, unmount } = renderHook(() => useVoiceRecorder())

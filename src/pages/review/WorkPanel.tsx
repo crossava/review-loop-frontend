@@ -17,6 +17,11 @@ type WorkPanelProps = {
   assignment: Assignment
   /** Заголовок работы — сюда рабочее место переводит фокус после взятия. */
   titleRef?: Ref<HTMLHeadingElement>
+  /**
+   * Часы клиента показали «истекло», а сервер вернул ту же выдачу с тем же сроком:
+   * отсчёт не ведём, срок проверит сервер при отправке.
+   */
+  serverControlled?: boolean
   /** Срок выдачи истёк (вызывается один раз на срок). */
   onExpire: () => void
   /** Работа возвращена в очередь. */
@@ -24,12 +29,21 @@ type WorkPanelProps = {
 }
 
 /** Взятая работа: название, штамп срока, материал и возврат в очередь. */
-export function WorkPanel({ assignment, titleRef, onExpire, onReleased }: WorkPanelProps) {
+export function WorkPanel({
+  assignment,
+  titleRef,
+  serverControlled = false,
+  onExpire,
+  onReleased,
+}: WorkPanelProps) {
   const titleId = useId()
   const { work } = assignment
   const deadline = assignment.lock_expires_at
-  const { secondsLeft, expired, label } = useCountdown(deadline)
-  const running = deadline !== null && !expired
+  // Сервер подтвердил, что выдача жива, хотя по часам клиента срок прошёл: часам не верим.
+  const countdown = useCountdown(serverControlled ? null : deadline)
+  const { secondsLeft, label } = countdown
+  const expired = !serverControlled && countdown.expired
+  const running = deadline !== null && !serverControlled && !expired
   const soon = running && secondsLeft < FIVE_MINUTES
 
   const expire = useRef(onExpire)
@@ -59,7 +73,8 @@ export function WorkPanel({ assignment, titleRef, onExpire, onReleased }: WorkPa
         <h2 id={titleId} ref={titleRef} tabIndex={-1}>
           {work.title}
         </h2>
-        {deadline !== null && (
+        {serverControlled && <Stamp>срок контролирует сервер</Stamp>}
+        {!serverControlled && deadline !== null && (
           <span role="timer">
             <Stamp tone={expired || soon ? 'due' : 'out'}>
               {expired ? 'время вышло' : `осталось ${label}`}
@@ -68,7 +83,7 @@ export function WorkPanel({ assignment, titleRef, onExpire, onReleased }: WorkPa
         )}
       </div>
       {/* Отсчёт не зачитывается каждую секунду — только две отметки. */}
-      <p className="visually-hidden" aria-live="polite" data-testid="deadline-live">
+      <p className="visually-hidden" role="status" aria-live="polite">
         {announcement}
       </p>
 

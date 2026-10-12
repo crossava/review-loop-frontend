@@ -381,6 +381,96 @@ test('ошибка сервера не теряет прикреплённую �
   expect(screen.getByRole('button', { name: 'Удалить запись' })).toBeInTheDocument()
 })
 
+test('аудиофайл без типа уходит с типом по расширению', async () => {
+  installObjectUrls()
+  vi.mocked(queueApi.submitFeedback).mockResolvedValue({ ...feedback, kind: 'voice' })
+  const { onSubmitted } = renderForm()
+  const user = userEvent.setup({ applyAccept: false })
+  await user.click(scale('Структура').getByRole('radio', { name: '4' }))
+  await user.click(scale('Выводы').getByRole('radio', { name: '5' }))
+
+  await user.upload(
+    screen.getByLabelText(/аудиофайл/i),
+    new File(['звук'], 'voice.m4a', { type: '' }),
+  )
+  await user.click(screen.getByRole('button', { name: 'Отправить отзыв' }))
+
+  await waitFor(() => expect(onSubmitted).toHaveBeenCalledTimes(1))
+  const [, sent] = vi.mocked(queueApi.submitFeedback).mock.calls[0]!
+  expect(sent.audio!.type).toBe('audio/mp4')
+  expect(sent.audioName).toBe('voice.m4a')
+  expect(await sent.audio!.text()).toBe('звук')
+})
+
+test('ничего не заполнено: одно сообщение — про оценки, про комментарий позже', async () => {
+  const { user } = renderForm()
+
+  await user.click(screen.getByRole('button', { name: 'Отправить отзыв' }))
+
+  const alerts = await screen.findAllByRole('alert')
+  expect(alerts).toHaveLength(1)
+  expect(alerts[0]).toHaveTextContent('Поставьте оценку по каждому критерию')
+  expect(screen.queryByText('Добавьте комментарий — текстом или голосом')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Комментарий')).not.toHaveAttribute('aria-invalid')
+
+  await user.click(scale('Структура').getByRole('radio', { name: '4' }))
+  await user.click(scale('Выводы').getByRole('radio', { name: '5' }))
+  await user.click(screen.getByRole('button', { name: 'Отправить отзыв' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Добавьте комментарий — текстом или голосом',
+  )
+})
+
+test('оценка обязательна: группа помечена, а без оценки после отправки — ещё и ошибочной', async () => {
+  const { user } = renderForm()
+  const structure = screen.getByRole('group', { name: 'Структура' })
+  const conclusions = screen.getByRole('group', { name: 'Выводы' })
+  expect(structure).toHaveAttribute('aria-required', 'true')
+  expect(conclusions).not.toHaveAttribute('aria-invalid')
+
+  await user.click(scale('Структура').getByRole('radio', { name: '4' }))
+  await user.click(screen.getByRole('button', { name: 'Отправить отзыв' }))
+
+  expect(conclusions).toHaveAttribute('aria-invalid', 'true')
+  expect(structure).not.toHaveAttribute('aria-invalid')
+})
+
+test('пока запись дописывается при отправке, форма заперта, а введённое уходит целиком', async () => {
+  installObjectUrls()
+  const media = installMedia()
+  vi.mocked(queueApi.submitFeedback).mockResolvedValue({ ...feedback, kind: 'voice' })
+  const { user, onSubmitted } = renderForm()
+  await user.click(scale('Структура').getByRole('radio', { name: '4' }))
+  await user.click(scale('Выводы').getByRole('radio', { name: '5' }))
+  await user.type(screen.getByLabelText('Комментарий'), 'Текст')
+  await user.click(screen.getByRole('button', { name: 'Записать голосом' }))
+  await screen.findByRole('button', { name: 'Остановить и прикрепить' })
+  // Браузер завершает запись не мгновенно: событие stop придёт позже.
+  const recorder = media.recorder()
+  recorder.stop = () => {
+    recorder.state = 'inactive'
+  }
+
+  await user.click(screen.getByRole('button', { name: 'Отправить отзыв' }))
+
+  await waitFor(() => expect(screen.getByLabelText('Комментарий')).toHaveAttribute('readonly'))
+  for (const radio of screen.getAllByRole('radio')) expect(radio).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Отправляем…' })).toBeDisabled()
+  expect(queueApi.submitFeedback).not.toHaveBeenCalled()
+
+  await act(async () => {
+    recorder.emit('голос')
+    recorder.onstop?.()
+  })
+
+  await waitFor(() => expect(onSubmitted).toHaveBeenCalledTimes(1))
+  const [, sent] = vi.mocked(queueApi.submitFeedback).mock.calls[0]!
+  expect(sent.scores).toEqual({ k1: 4, k2: 5 })
+  expect(sent.text).toBe('Текст')
+  expect(await sent.audio!.text()).toBe('голос')
+})
+
 test('отключённая форма: ни оценки, ни текст, ни отправка недоступны', () => {
   localStorage.setItem(DRAFT_KEY, JSON.stringify({ scores: { k1: 4 }, text: 'Начал писать' }))
 
@@ -494,7 +584,7 @@ test('на рабочем месте: срок истёк — форма отк�
 
   expect(
     await screen.findByText(
-      'Время на эту работу вышло, она вернулась в очередь. Оценки и текст сохранены в черновике.',
+      'Время на эту работу вышло, она вернулась в очередь. Если работа снова достанется вам, оценки и текст подставятся из черновика.',
     ),
   ).toBeInTheDocument()
   expect(comment).toBeDisabled()

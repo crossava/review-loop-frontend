@@ -23,7 +23,20 @@ type VoiceInputProps = {
 }
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024
-const AUDIO_EXTENSION = /\.(mp3|m4a|aac|ogg|oga|opus|wav|webm|flac)$/i
+
+/** Тип по расширению — для файлов, у которых браузер его не определил (часто в Windows). */
+const TYPE_BY_EXTENSION: Record<string, string> = {
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  aac: 'audio/aac',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  opus: 'audio/ogg',
+  flac: 'audio/flac',
+  webm: 'audio/webm',
+  weba: 'audio/webm',
+}
 
 function recordingName(mimeType: string): string {
   if (mimeType.includes('mp4')) return 'voice.m4a'
@@ -31,9 +44,17 @@ function recordingName(mimeType: string): string {
   return 'voice.webm'
 }
 
-function isAudio(file: File): boolean {
-  if (file.type) return file.type.startsWith('audio/') || file.type === 'video/webm'
-  return AUDIO_EXTENSION.test(file.name)
+/**
+ * Файл в том виде, в каком его примет сервер (только audio/* и video/webm), или `null`.
+ * Без типа файл ушёл бы как application/octet-stream и был бы отклонён.
+ */
+function asAudio(file: File): File | null {
+  if (file.type) {
+    return file.type.startsWith('audio/') || file.type === 'video/webm' ? file : null
+  }
+  const extension = /\.([a-z0-9]+)$/i.exec(file.name)?.[1]?.toLowerCase()
+  const type = extension ? TYPE_BY_EXTENSION[extension] : undefined
+  return type ? new File([file], file.name, { type, lastModified: file.lastModified }) : null
 }
 
 function formatSize(bytes: number): string {
@@ -46,7 +67,10 @@ type FocusTarget = 'stop' | 'remove' | 'start' | null
 
 /** Голосовой комментарий: запись с микрофона, а где её нет — загрузка аудиофайла. */
 export function VoiceInput({ value, onChange, disabled = false, ref }: VoiceInputProps) {
+  /** Что не так с выбранным файлом — показывается у поля файла. */
   const [problem, setProblem] = useState<string | null>(null)
+  /** Что не так с записью — показывается у кнопки записи. */
+  const [recordProblem, setRecordProblem] = useState<string | null>(null)
   const [duration, setDuration] = useState<number | null>(null)
   const [announcement, setAnnouncement] = useState('')
 
@@ -60,6 +84,7 @@ export function VoiceInput({ value, onChange, disabled = false, ref }: VoiceInpu
     const next = { blob, name: recordingName(blob.type) }
     setDuration(seconds)
     setProblem(null)
+    setRecordProblem(null)
     setAnnouncement('Запись прикреплена')
     wanted.current = 'remove'
     onChange(next)
@@ -88,6 +113,7 @@ export function VoiceInput({ value, onChange, disabled = false, ref }: VoiceInpu
 
   async function record() {
     setProblem(null)
+    setRecordProblem(null)
     setAnnouncement('')
     wanted.current = 'stop'
     await recorder.start()
@@ -98,7 +124,7 @@ export function VoiceInput({ value, onChange, disabled = false, ref }: VoiceInpu
     const blob = await recorder.stop()
     if (blob) return attach(blob, seconds)
     wanted.current = 'start'
-    setProblem('Запись получилась пустой. Попробуйте ещё раз или загрузите аудиофайл.')
+    setRecordProblem('Запись получилась пустой. Попробуйте ещё раз или загрузите аудиофайл.')
     return null
   }
 
@@ -120,7 +146,9 @@ export function VoiceInput({ value, onChange, disabled = false, ref }: VoiceInpu
     // Сбрасываем выбор: тот же файл можно выбрать снова после исправления.
     event.target.value = ''
     if (!file) return
-    if (!isAudio(file)) {
+    setRecordProblem(null)
+    const audio = asAudio(file)
+    if (!audio) {
       setProblem('Это не аудиофайл. Подойдут MP3, M4A, OGG, WAV и WebM.')
       return
     }
@@ -132,7 +160,7 @@ export function VoiceInput({ value, onChange, disabled = false, ref }: VoiceInpu
     setDuration(null)
     setAnnouncement('Файл прикреплён')
     wanted.current = 'remove'
-    onChange({ blob: file, name: file.name })
+    onChange({ blob: audio, name: audio.name })
   }
 
   useImperativeHandle(ref, () => ({
@@ -207,6 +235,11 @@ export function VoiceInput({ value, onChange, disabled = false, ref }: VoiceInpu
           {recorder.status === 'error' && (
             <p className="note note--error" role="alert">
               Не удалось начать запись. Проверьте микрофон или загрузите аудиофайл.
+            </p>
+          )}
+          {recordProblem && (
+            <p className="note note--error" role="alert">
+              {recordProblem}
             </p>
           )}
           {canRecord && (
