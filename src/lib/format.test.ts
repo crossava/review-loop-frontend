@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { formatDateTime, formatNumber, plural } from './format'
+import { formatDateTime, formatNumber, formatShortDateTime, plural } from './format'
 
 test('formatDateTime — день.месяц.год и время без секунд', () => {
   expect(formatDateTime('2026-10-12T09:40:00')).toBe('12.10.2026 09:40')
@@ -9,6 +9,12 @@ test('formatDateTime — день.месяц.год и время без сек�
 
 test('formatDateTime — нечитаемая дата даёт прочерк', () => {
   expect(formatDateTime('не дата')).toBe('—')
+})
+
+test('formatShortDateTime — день.месяц и время, без года', () => {
+  expect(formatShortDateTime('2026-10-13T14:05:00')).toBe('13.10 14:05')
+  expect(formatShortDateTime('2026-01-05T08:07:59')).toBe('05.01 08:07')
+  expect(formatShortDateTime('не дата')).toBe('—')
 })
 
 test('formatNumber — запятая как разделитель и два знака по умолчанию', () => {

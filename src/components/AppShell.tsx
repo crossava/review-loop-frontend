@@ -24,7 +24,8 @@ export function AppShell() {
           </nav>
           <div className="shell__who">
             <span>
-              <strong>{reviewer.display_name}</strong>, {ROLE_LABELS[reviewer.role]}
+              <strong>{reviewer.display_name}</strong>
+              <span className="shell__role">, {ROLE_LABELS[reviewer.role]}</span>
             </span>
             <button type="button" className="btn btn--on-cloth" onClick={signOut}>
               Выйти

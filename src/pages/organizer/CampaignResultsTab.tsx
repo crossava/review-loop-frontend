@@ -8,7 +8,7 @@ import { ErrorNote } from '../../components/ErrorNote'
 import { Loading } from '../../components/Loading'
 import { Stamp, type StampTone } from '../../components/Stamp'
 import { saveBlob } from '../../lib/download'
-import { formatDateTime, formatNumber } from '../../lib/format'
+import { formatDateTime, formatNumber, formatShortDateTime } from '../../lib/format'
 import { useCampaign } from './useCampaign'
 
 const REFRESH_MS = 15_000
@@ -50,26 +50,20 @@ export function CampaignResultsTab() {
     <div className="stack">
       <ul className="summary" aria-label="Ход проверки">
         <li>
-          <span>проверено работ</span>{' '}
-          <Stamp tone={summary.works_reviewed > 0 ? 'returned' : 'neutral'}>
-            {summary.works_reviewed} из {summary.works_total}
-          </Stamp>
+          Проверено работ:{' '}
+          <span className="data">{`${summary.works_reviewed} из ${summary.works_total}`}</span>
         </li>
         <li>
-          <span>отзывов</span>{' '}
-          <Stamp>
-            {summary.reviews_done} из {summary.reviews_expected}
-          </Stamp>
+          Отзывов:{' '}
+          <span className="data">{`${summary.reviews_done} из ${summary.reviews_expected}`}</span>
         </li>
         <li>
-          <span>в работе</span> <Stamp>{summary.reviews_in_progress}</Stamp>
+          В работе: <span className="data">{summary.reviews_in_progress}</span>
         </li>
         <li>
-          <span>вошли</span>{' '}
-          <Stamp>
-            {summary.members_joined} из {summary.members_total}
-          </Stamp>{' '}
-          <span>участников</span>
+          Вошли:{' '}
+          <span className="data">{`${summary.members_joined} из ${summary.members_total}`}</span>{' '}
+          участников
         </li>
       </ul>
 
@@ -152,6 +146,19 @@ function WorkRows({ item, campaign, criteria, columns }: WorkRowsProps) {
         <td>
           <span className="table__title">{item.work.title}</span>
           {item.work.author_name && <span className="table__sub">{item.work.author_name}</span>}
+          {hasReviews && (
+            // Формуляр работы: по штампу на каждый вернувшийся отзыв.
+            <ul className="trail" aria-label="Формуляр проверки">
+              {item.reviews.map((review) => (
+                <li key={review.feedback_id}>
+                  <Stamp tone="returned">
+                    {`проверено ${formatShortDateTime(review.created_at)}`}
+                  </Stamp>{' '}
+                  <span>{review.reviewer_name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </td>
         <td>
           <span className="reviews-count">

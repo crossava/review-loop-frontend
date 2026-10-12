@@ -60,6 +60,29 @@ test('Escape отменяет подтверждение', async () => {
   expect(screen.getByRole('button', { name: 'Удалить' })).toHaveFocus()
 })
 
+test('красным становится только шаг подтверждения разрушительного действия', async () => {
+  const { user } = setup()
+  const trigger = screen.getByRole('button', { name: 'Удалить' })
+  expect(trigger).toHaveClass('btn--danger')
+  expect(trigger).not.toHaveClass('btn--danger-confirm')
+
+  await user.click(trigger)
+
+  expect(screen.getByRole('button', { name: 'Да, удалить' })).toHaveClass('btn--danger-confirm')
+  expect(screen.getByRole('button', { name: 'Отмена' })).not.toHaveClass('btn--danger-confirm')
+})
+
+test('обычное подтверждение красным не красится', async () => {
+  const user = userEvent.setup()
+  render(<ConfirmButton label="Вернуть" confirmLabel="Да, вернуть" onConfirm={vi.fn()} />)
+
+  await user.click(screen.getByRole('button', { name: 'Вернуть' }))
+
+  expect(screen.getByRole('button', { name: 'Да, вернуть' })).not.toHaveClass(
+    'btn--danger-confirm',
+  )
+})
+
 test('пока действие выполняется, кнопка недоступна', () => {
   setup(true)
 

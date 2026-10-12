@@ -77,7 +77,8 @@ export function ConfirmButton({
     >
       <button
         type="button"
-        className={`btn ${danger ? 'btn--danger' : ''}${size}`}
+        // Красный — только на шаге, который действительно разрушает.
+        className={`btn${danger ? ' btn--danger-confirm' : ''}${size}`}
         onClick={() => {
           disarm()
           onConfirm()

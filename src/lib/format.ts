@@ -16,6 +16,14 @@ export function formatDateTime(iso: string): string {
   return `${part.day}.${part.month}.${part.year} ${part.hour}:${part.minute}`
 }
 
+/** Короткая отметка для штампа формуляра: `13.10 14:05` — без года. */
+export function formatShortDateTime(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return EMPTY
+  const part = Object.fromEntries(dateTime.formatToParts(date).map((p) => [p.type, p.value]))
+  return `${part.day}.${part.month} ${part.hour}:${part.minute}`
+}
+
 /** Число с запятой: `4,33`. Отсутствующее значение — прочерк, а не `NaN`. */
 export function formatNumber(value: number | null | undefined, digits = 2): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return EMPTY

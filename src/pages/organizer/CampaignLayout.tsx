@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef } from 'react'
-import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { deleteCampaign, fetchCampaign, finishCampaign, startCampaign } from '../../api/campaigns'
 import { isStatus } from '../../api/errors'
@@ -26,6 +26,18 @@ export function CampaignLayout() {
     queryKey: ['campaign', campaignId],
     queryFn: () => fetchCampaign(campaignId),
   })
+
+  // На узком экране вкладки прокручиваются вбок: текущая не должна остаться за краем.
+  const tabsRef = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
+  const loaded = campaign.data !== undefined
+  useEffect(() => {
+    const current = tabsRef.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    // В старых браузерах и в jsdom метода может не быть.
+    if (typeof current?.scrollIntoView === 'function') {
+      current.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+    }
+  }, [pathname, loaded])
 
   if (campaign.isPending) return <Loading />
 
@@ -55,7 +67,7 @@ export function CampaignLayout() {
   return (
     <>
       <CampaignHead campaign={campaign.data} />
-      <nav className="tabs" aria-label="Разделы кампании">
+      <nav ref={tabsRef} className="tabs" aria-label="Разделы кампании">
         {TABS.map((tab) => (
           <NavLink key={tab.to} to={`${base}${tab.to}`} end>
             {tab.label}
