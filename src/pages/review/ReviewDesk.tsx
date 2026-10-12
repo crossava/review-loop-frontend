@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { isStatus } from '../../api/errors'
@@ -8,11 +8,13 @@ import type { QueueState } from '../../api/types'
 import { CampaignStatus } from '../../components/CampaignStatus'
 import { ErrorNote } from '../../components/ErrorNote'
 import { Loading } from '../../components/Loading'
+import { clearDraft } from '../../lib/draft'
 import { plural } from '../../lib/format'
+import { FeedbackForm } from './FeedbackForm'
 import { WorkPanel } from './WorkPanel'
 
 /** Куда перевести фокус после того, как экран перестроится. */
-type FocusTarget = 'work' | 'next' | 'claim' | null
+type FocusTarget = 'work' | 'next' | 'claim' | 'reclaim' | null
 
 export function ReviewDesk() {
   const { campaignId = '' } = useParams()
@@ -31,6 +33,9 @@ export function ReviewDesk() {
   const workTitleRef = useRef<HTMLHeadingElement>(null)
   const claimRef = useRef<HTMLButtonElement>(null)
   const emptyRef = useRef<HTMLHeadingElement>(null)
+  const reclaimRef = useRef<HTMLButtonElement>(null)
+  const feedbackRef = useRef<HTMLElement>(null)
+  const feedbackId = useId()
   const wanted = useRef<FocusTarget>(null)
 
   const claim = useMutation({
@@ -64,6 +69,7 @@ export function ReviewDesk() {
       work: workTitleRef.current,
       next: claimRef.current ?? emptyRef.current,
       claim: claimRef.current,
+      reclaim: reclaimRef.current,
     }[wanted.current]
     if (!target) {
       // Запрос завершился, а цели на экране нет (например, проверка всё ещё не начата) —
@@ -169,28 +175,57 @@ export function ReviewDesk() {
             key={current.id}
             assignment={current}
             titleRef={workTitleRef}
-            onExpire={() => setExpiredLock(lockKey)}
-            onReleased={() => leaveWork(true)}
+            onExpire={() => {
+              // Поле, в котором стоял фокус, сейчас отключится — ведём к следующему шагу.
+              if (feedbackRef.current?.contains(document.activeElement)) {
+                wanted.current = 'reclaim'
+              }
+              setExpiredLock(lockKey)
+            }}
+            onReleased={() => {
+              clearDraft(current.id)
+              setSent(false)
+              leaveWork(true)
+            }}
           />
-          {expired && (
-            <section className="sheet desk__feedback" aria-label="Отзыв">
-              <p className="note note--error">
-                Время на эту работу вышло, она вернулась в очередь. Оценки и текст сохранены в
-                черновике.
-              </p>
-              <div>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={claim.isPending}
-                  onClick={() => claim.mutate()}
-                >
-                  {claim.isPending ? 'Берём работу…' : 'Взять работу заново'}
-                </button>
+          <section ref={feedbackRef} className="sheet desk__feedback" aria-labelledby={feedbackId}>
+            <h2 id={feedbackId}>Отзыв</h2>
+            {expired && (
+              <div className="stack">
+                <p className="note note--error">
+                  Время на эту работу вышло, она вернулась в очередь. Оценки и текст сохранены в
+                  черновике.
+                </p>
+                <div>
+                  <button
+                    ref={reclaimRef}
+                    type="button"
+                    className="btn"
+                    disabled={claim.isPending}
+                    onClick={() => claim.mutate()}
+                  >
+                    {claim.isPending ? 'Берём работу…' : 'Взять работу заново'}
+                  </button>
+                </div>
+                <ErrorNote error={claimError} />
               </div>
-              <ErrorNote error={claimError} />
-            </section>
-          )}
+            )}
+            <FeedbackForm
+              key={current.id}
+              assignmentId={current.id}
+              campaign={campaign}
+              disabled={expired}
+              onSubmitted={() => {
+                setSent(true)
+                leaveWork(false)
+                void queryClient.invalidateQueries({ queryKey: ['my-campaigns'] })
+              }}
+              onRefreshQueue={() => {
+                wanted.current = 'next'
+                void queue.refetch()
+              }}
+            />
+          </section>
         </div>
       )}
 

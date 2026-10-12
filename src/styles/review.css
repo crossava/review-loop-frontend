@@ -89,6 +89,83 @@
   color: var(--ink-soft);
 }
 
+/* ---------- Отзыв ---------- */
+.feedback {
+  display: grid;
+  gap: var(--s-5);
+}
+
+.score {
+  gap: var(--s-2);
+}
+
+.score .score__title {
+  margin-bottom: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.score .field__hint {
+  font-size: var(--text-sm);
+}
+
+/* Шкала в ряд; на узком экране переносится, цель нажатия — не меньше 44px */
+.score__scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.score__option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-width: 3.5rem;
+  min-height: 2.75rem;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out);
+}
+
+.score__option input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--stamp);
+  cursor: inherit;
+}
+
+.score__option:hover {
+  border-color: var(--stamp);
+}
+
+.score__option:has(input:checked) {
+  border-color: var(--stamp);
+  background: var(--stamp-wash);
+  color: var(--stamp-deep);
+  font-weight: 700;
+}
+
+/* Кольцо фокуса — на всей плашке, а не только на точке радиокнопки */
+.score__option:has(input:focus-visible) {
+  box-shadow: var(--focus);
+}
+
+.score__option input:focus-visible {
+  box-shadow: none;
+}
+
+.score__option:has(input:disabled) {
+  border-color: var(--rule);
+  background: var(--sheet-sunk);
+  color: var(--ink-faint);
+  cursor: not-allowed;
+}
+
 @media (max-width: 52rem) {
   .desk {
     grid-template-columns: minmax(0, 1fr);

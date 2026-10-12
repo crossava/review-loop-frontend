@@ -1,0 +1,170 @@
+import { useMutation } from '@tanstack/react-query'
+import { useId, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+
+import { isStatus } from '../../api/errors'
+import { submitFeedback } from '../../api/queue'
+import type { FeedbackDraft } from '../../api/queue'
+import type { Campaign } from '../../api/types'
+import { ErrorNote } from '../../components/ErrorNote'
+import { clearDraft, loadDraft, saveDraft } from '../../lib/draft'
+import { ScoreScale } from './ScoreScale'
+
+type Scores = Record<string, number>
+
+type FeedbackFormProps = {
+  assignmentId: string
+  /** Критерии и шкала берутся из кампании. */
+  campaign: Campaign
+  /** Срок выдачи истёк: форма видна, но изменить и отправить её нельзя. */
+  disabled?: boolean
+  onSubmitted: () => void
+  /** Сервер ответил 409 — состояние очереди устарело, его нужно перечитать. */
+  onRefreshQueue: () => void
+}
+
+const fieldName = (criterionId: string) => `score-${criterionId}`
+
+/** Из черновика берётся только то, что подходит нынешним критериям и шкале. */
+function restore(assignmentId: string, campaign: Campaign): { scores: Scores; text: string } {
+  const draft = loadDraft(assignmentId)
+  if (!draft) return { scores: {}, text: '' }
+  const scores: Scores = {}
+  for (const { id } of campaign.criteria) {
+    const value = draft.scores[id]
+    if (
+      value !== undefined &&
+      Number.isInteger(value) &&
+      value >= campaign.scale_min &&
+      value <= campaign.scale_max
+    ) {
+      scores[id] = value
+    }
+  }
+  return { scores, text: draft.text }
+}
+
+/** Отзыв на взятую работу: оценка по каждому критерию и комментарий. */
+export function FeedbackForm({
+  assignmentId,
+  campaign,
+  disabled = false,
+  onSubmitted,
+  onRefreshQueue,
+}: FeedbackFormProps) {
+  const id = useId()
+  const criteria = [...campaign.criteria].sort((a, b) => a.position - b.position)
+  const [initial] = useState(() => restore(assignmentId, campaign))
+  const [scores, setScores] = useState<Scores>(initial.scores)
+  const [text, setText] = useState(initial.text)
+  // Сообщения проверки появляются после первой попытки отправить и гаснут по мере исправления.
+  const [checked, setChecked] = useState(false)
+  const commentRef = useRef<HTMLTextAreaElement>(null)
+
+  const submit = useMutation({
+    mutationFn: (draft: FeedbackDraft) => submitFeedback(assignmentId, draft),
+    onSuccess: () => {
+      clearDraft(assignmentId)
+      onSubmitted()
+    },
+  })
+
+  function rate(criterionId: string, value: number | null) {
+    const next = { ...scores }
+    if (value === null) delete next[criterionId]
+    else next[criterionId] = value
+    setScores(next)
+    saveDraft(assignmentId, { scores: next, text })
+  }
+
+  function write(next: string) {
+    setText(next)
+    saveDraft(assignmentId, { scores, text: next })
+  }
+
+  const firstUnrated = criteria.find((criterion) => scores[criterion.id] === undefined)
+  const hasComment = text.trim() !== ''
+  const scoresMissing = checked && firstUnrated !== undefined
+  const commentMissing = checked && !hasComment
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (disabled || submit.isPending) return
+    setChecked(true)
+    if (firstUnrated) {
+      event.currentTarget
+        .querySelector<HTMLElement>(`[name="${fieldName(firstUnrated.id)}"]`)
+        ?.focus()
+      return
+    }
+    if (!hasComment) {
+      commentRef.current?.focus()
+      return
+    }
+    submit.mutate({ scores, text: text.trim(), audio: null })
+  }
+
+  const commentId = `${id}-comment`
+  const commentHint = `${commentId}-hint`
+  const commentError = `${commentId}-error`
+
+  return (
+    <form className="feedback" onSubmit={onSubmit} noValidate>
+      {criteria.map((criterion) => (
+        <ScoreScale
+          key={criterion.id}
+          criterion={criterion}
+          name={fieldName(criterion.id)}
+          min={campaign.scale_min}
+          max={campaign.scale_max}
+          value={scores[criterion.id] ?? null}
+          onChange={(value) => rate(criterion.id, value)}
+          missing={checked}
+          disabled={disabled}
+        />
+      ))}
+
+      <div className="field">
+        <label className="field__label" htmlFor={commentId}>
+          Комментарий
+        </label>
+        <textarea
+          ref={commentRef}
+          className="textarea"
+          id={commentId}
+          name="text"
+          value={text}
+          disabled={disabled}
+          aria-describedby={commentMissing ? `${commentHint} ${commentError}` : commentHint}
+          aria-invalid={commentMissing ? true : undefined}
+          onChange={(event) => write(event.target.value)}
+        />
+        <span className="field__hint" id={commentHint}>
+          Что получилось, что стоит доработать
+        </span>
+        {commentMissing && (
+          <span className="field__error" id={commentError} role="alert">
+            Добавьте комментарий — текстом или голосом
+          </span>
+        )}
+      </div>
+
+      {scoresMissing && (
+        <p className="note note--error" role="alert">
+          Поставьте оценку по каждому критерию
+        </p>
+      )}
+      <ErrorNote error={submit.error} />
+      <div className="form__actions">
+        <button className="btn" type="submit" disabled={disabled || submit.isPending}>
+          {submit.isPending ? 'Отправляем…' : 'Отправить отзыв'}
+        </button>
+        {isStatus(submit.error, 409) && (
+          <button type="button" className="btn btn--quiet" onClick={onRefreshQueue}>
+            Обновить очередь
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}
